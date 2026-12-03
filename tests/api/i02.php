@@ -304,6 +304,17 @@ try {
         && count($auditChanges) === 2 && ($auditChanges['observaciones'] ?? '') === $changes['observaciones'],
         'auditoría diferencial registra un solo evento con actor');
 
+    $previewPath = '/reportes/avance?sede_id=' . $sedeB['body']['id'] . '&digitador_id=' . $b['body']['usuario_id'];
+    $report = $reports->send('GET', $previewPath);
+    $reportRow = $report['body']['filas'][0] ?? [];
+    $reportForbidden = $lim->send('GET', $previewPath);
+    checkI02('CA-44/67', $report['code'] === 200 && $reportForbidden['code'] === 403
+        && ($reportRow['altas_persona'] ?? null) === 1 && ($reportRow['altas_gc'] ?? null) === 0
+        && ($reportRow['correcciones'] ?? null) === 1 && ($reportRow['ultimo_digitador'] ?? null) === 'TRU-DIG-01'
+        && ($reportRow['ultimo_editor'] ?? null) === 'TRU-DIG-01'
+        && array_intersect(['nombres', 'numero_documento', 'geo'], array_keys($reportRow)) === [],
+        'reporte por sede y actor, disponible a REPORTES sin datos nominales');
+
     // Concurrencia real: dos sesiones del mismo usuario, misma clave/payload.
     $limOther = new I02Client($base); $auths[] = $limOther;
     $limOtherLogin = $limOther->login((int) $ids['LIM'], 'LIM-DIG-01', $password);

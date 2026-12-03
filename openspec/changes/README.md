@@ -43,3 +43,6 @@ Cuando una modificación se apruebe, crear una carpeta `YYYY-MM-DD-descripcion/`
 
 ## I04 — Consulta y edición
 [Propuesta](2026-12-03-i04-consulta/proposal.md) · [Diseño](2026-12-03-i04-consulta/design.md) · [Escenarios](2026-12-03-i04-consulta/spec.md) · [Seguimiento](2026-12-03-i04-consulta/tasks.md).
+
+## I05 — Informe de avance
+[Propuesta](2026-12-03-i05-avance/proposal.md) · [Diseño](2026-12-03-i05-avance/design.md) · [Escenarios](2026-12-03-i05-avance/spec.md) · [Seguimiento](2026-12-03-i05-avance/tasks.md).

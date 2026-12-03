@@ -12,6 +12,7 @@ use Pcd\Controller\HealthController;
 use Pcd\Controller\GrupoController;
 use Pcd\Controller\OrganizacionController;
 use Pcd\Controller\PersonaController;
+use Pcd\Controller\ReporteController;
 use Pcd\Controller\PlaceholderController;
 use Pcd\Http\ErrorHandler;
 use Pcd\Http\HttpException;
@@ -137,6 +138,8 @@ final class App
 
         $router->add('GET', '/catalogos', [CatalogoController::class, 'catalogos']);
         $router->add('GET', '/ubigeos', [CatalogoController::class, 'ubigeos']);
+
+        $router->add('GET', '/reportes/avance', [ReporteController::class, 'avance']);
 
         return $router;
     }

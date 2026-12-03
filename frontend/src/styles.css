@@ -536,3 +536,19 @@ select {
 .capture-recent ul { margin: .5rem 0 0; padding-left: 1.4rem; }
 .capture-recent li { padding: .2rem 0; overflow-wrap: anywhere; }
 @media (max-width: 390px) { .capture-group { padding: .7rem; } .capture-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.report-scroll {
+  overflow-x: auto;
+}
+
+.report-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.report-scroll th,
+.report-scroll td {
+  padding: 0.5rem;
+  border-bottom: 1px solid #d9dfe6;
+}
