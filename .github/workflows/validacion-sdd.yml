@@ -140,6 +140,19 @@ jobs:
           test "$(mysql -h127.0.0.1 -uroot -proot pcd_test -N -e "SELECT COUNT(*) FROM ubigeo WHERE tipo='DISTRITO'")" = "1893"
           test "$(mysql -h127.0.0.1 -uroot -proot pcd_test -N -e "SELECT COUNT(*) FROM ubigeo d LEFT JOIN ubigeo p ON d.padre_codigo = p.codigo WHERE d.padre_codigo IS NOT NULL AND p.codigo IS NULL")" = "0"
 
+      - name: Validar expansión y catálogo CR-001 en MySQL 8 aislado
+        run: |
+          set -euo pipefail
+          mysql -h127.0.0.1 -uroot -proot -e 'CREATE DATABASE pcd_cr001_test'
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/001_initial.sql
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/002_cr001_expand.sql
+          mysql -h127.0.0.1 -uroot -proot -e 'INSERT INTO pcd_cr001_test.ubigeo SELECT * FROM pcd_test.ubigeo ORDER BY CHAR_LENGTH(codigo), codigo'
+          for intento in 1 2; do
+            mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/seeds/003_cr001_organizacion.sql
+          done
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test -N -e "SELECT CONCAT(p.codigo, ':', COUNT(s.id)) FROM organizacion p JOIN organizacion s ON s.padre_id = p.id JOIN ubigeo u ON u.codigo = s.ubigeo_codigo WHERE p.tipo = 'PRESBITERIO' AND s.tipo = 'SEDE' GROUP BY p.codigo ORDER BY p.codigo" > /tmp/cr001-catalogo.txt
+          printf '%s\n' LAL:14 LIM:17 NAC:5 | diff - /tmp/cr001-catalogo.txt
+
       - name: Runner HTTP P01 (23 verificaciones)
         run: php tests/api/run.php --base-url=http://127.0.0.1:8081/api/v1
 
