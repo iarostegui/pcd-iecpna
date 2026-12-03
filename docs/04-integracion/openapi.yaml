@@ -303,6 +303,12 @@ components:
         control_papel: { type: string, nullable: true, maxLength: 200, description: 'JSON textual de marcas del impreso (ficha_completa/falta_informacion/persona_validada booleanos); NO certificación institucional' }
         conyuge: { $ref: '#/components/schemas/ConyugeFuente' }
         responsabilidades: { $ref: '#/components/schemas/ResponsabilidadesFuente' }
+    GCDocumentoLider:
+      type: object
+      required: [tipo_documento, numero_documento]
+      properties:
+        tipo_documento: { type: string, enum: [DNI, CE, OTRO] }
+        numero_documento: { type: string, minLength: 1, maxLength: 60 }
     GCInput:
       type: object
       properties:
@@ -617,6 +623,27 @@ paths:
       responses:
         '201': { description: 'Ficha fuente adicional creada', content: { application/json: { schema: { $ref: '#/components/schemas/FichaDetalle' } } } }
         '403': { description: 'Sin permiso para funcionalidad', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /grupos/lider-busqueda:
+    post:
+      tags: [gc]
+      security: [{ cookieAuth: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GCDocumentoLider' }
+      responses:
+        '200': { description: Persona preexistente identificada por documento exacto. }
+        '404': { description: Requiere Ficha de Persona previa. }
+        '409': { description: Documento ambiguo. }
+  /grupos/coincidencias:
+    get:
+      tags: [gc]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - { in: query, name: nombre, required: true, schema: { type: string, maxLength: 220 } }
+      responses:
+        '200': { description: Capturas de la sede que coinciden por nombre con su líder para verificación. }
   /personas/{id}/grupos:
     post:
       tags: [gc]
@@ -628,7 +655,10 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/GCInput' }
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/GCDocumentoLider'
+                - $ref: '#/components/schemas/GCInput'
       responses:
         '201': { description: 'GC vinculado a ficha tipo GC; líder = ficha.persona_id, sin segundo lider_persona_id ni integrantes nominales', content: { application/json: { schema: { $ref: '#/components/schemas/GrupoDetalle' } } } }
         '409': { description: 'Conflicto: grupo existente o nuevo líder', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }

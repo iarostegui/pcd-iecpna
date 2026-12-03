@@ -77,3 +77,34 @@ check((int) $pdo->query("SELECT COUNT(*) FROM organizacion WHERE nombre='Sede de
 
 $pdo->exec('UPDATE usuario SET sede_id=' . $other . ' WHERE id=' . $digitador->usuarioId);
 expectStatus(401, fn () => $auth->current($token), 'CR001-03 sesión revocada tras reasignación');
+
+$account = $auth->authenticate($lim, 'LIM-S001-DIG-02', (string) getenv('PCD_UAT_DIGITADOR_PASSWORD'), null, null);
+$otherDigitador = $auth->createSession($account['usuario'], $lim, bin2hex(random_bytes(24)), null, null);
+$persona = new Pcd\Service\PersonaService($pdo);
+$document = ['tipo_documento' => 'DNI', 'numero_documento' => '00000041'];
+$identity = ['nombres' => 'Líder sintético', 'apellido_paterno' => 'Prueba', 'apellido_materno' => 'UAT', 'telefono' => '999000001'];
+$person = $persona->create($otherDigitador, $document + $identity, $key . '-person');
+$homonym = $persona->create($otherDigitador, ['numero_documento' => '00000042'] + $document + $identity, $key . '-homonym');
+$personId = $person['body']['persona_id'];
+$groups = new Pcd\Service\GrupoService($pdo);
+check((int) $groups->identifyLeader($document)['id'] === $personId, 'I03-01 la identidad distingue homónimos');
+expectStatus(404, fn () => $groups->identifyLeader(['numero_documento' => '00000043'] + $document), 'I03-02 requiere Persona previa');
+$digitador = $auth->createSession(
+    $auth->authenticate($lim, 'LIM-S001-DIG-03', (string) getenv('PCD_UAT_DIGITADOR_PASSWORD'), null, null)['usuario'],
+    $lim, bin2hex(random_bytes(24)), null, null,
+);
+$gc = $document + ['nombre' => 'Grupo sintético', 'capacidad' => 12, 'cantidad_integrantes_aprox' => 4, 'grupo_ya_existe' => false];
+expectStatus(409, fn () => $groups->create($digitador, $homonym['body']['persona_id'], $gc, $key . '-wrong'), 'I03-01 no vincula al homónimo');
+$before = $persona->detail($otherDigitador, $personId);
+$saved = $groups->create($digitador, $personId, $gc, $key . '-gc');
+check($before === $persona->detail($otherDigitador, $personId), 'I03-03 conserva Persona ajena');
+$stmt = $pdo->prepare('SELECT capacidad, cantidad_integrantes_aprox, f.sede_id, f.created_by
+    FROM grupo_crecer g JOIN ficha f ON f.id=g.ficha_id WHERE g.id=?');
+$stmt->execute([$saved['grupo_id']]);
+$record = $stmt->fetch();
+check((int) $record['capacidad'] === 12 && (int) $record['cantidad_integrantes_aprox'] === 4, 'I03-05 conserva ambos conteos');
+check((int) $record['sede_id'] === $fixed && (int) $record['created_by'] === $digitador->usuarioId, 'I03-06 sede y actor de la sesión');
+$match = $groups->existingGroups($digitador, 'Grupo sintético');
+check(count($match) === 1 && (int) $match[0]['lider_persona_id'] === $personId
+    && $match[0]['lider_nombre'] === 'Líder sintético Prueba UAT', 'I03-04 muestra grupo y líder');
+check($groups->create($digitador, $personId, $gc, $key . '-gc') == $saved, 'I03 reintento idempotente');
