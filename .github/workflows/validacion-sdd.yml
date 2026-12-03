@@ -316,6 +316,8 @@ jobs:
             test "$(db "SELECT COUNT(*) FROM usuario")" = 182
             test "$(db "SELECT COUNT(*) FROM (SELECT sede_id FROM usuario WHERE sede_id IS NOT NULL GROUP BY sede_id HAVING COUNT(*) = 5) AS sedes")" = 36
           '
+      - name: Verificar respaldo y restauración sintéticos
+        run: bash scripts/local/verificar-respaldo.sh
       - name: Estado de los contenedores
         if: always()
         run: |
