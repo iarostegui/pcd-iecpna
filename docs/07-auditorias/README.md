@@ -6,6 +6,7 @@ Se conservan **los hallazgos, decisiones y respuestas** a auditorías de documen
 | Documento | Uso | Estado |
 |---|---|---|
 | **[protocolo-auditoria-alcance.md](protocolo-auditoria-alcance.md)** | **Instrucción obligatoria para el auditor**: validar dentro del alcance, separar defectos y propuestas externas, y justificar cuestionamientos. | **Vigente** para nuevas auditorías y reevaluación de hallazgos previos. |
+| [auditoria-inicial-local.md](auditoria-inicial-local.md) | Matriz inicial de evidencia y estado de validación local. | Línea base I03/CR-001. |
 | [etapa-1-resolucion.md](etapa-1-resolucion.md) | Levantamiento H-01, H-02, H-05, H-08, H-09 y H-14, con solución mínima y evidencia. | **Propuesta técnica fundamentada**, pendiente de conformidad funcional en las decisiones identificadas. |
 | [respuesta-auditor-en-construccion.md](respuesta-auditor-en-construccion.md) | Matriz acumulativa para informar qué se corrige, qué se simplifica y qué no se atenderá, con justificación. | **Borrador**, no es el informe final de cierre. |
 | [preparacion-iteraciones.md](preparacion-iteraciones.md) | Puertas de entrada I00–I06, bloqueos y evidencias; no confundir documentación con pruebas. | **Plan de trabajo**, ninguna iteración de producto ejecutada. |

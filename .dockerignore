@@ -1,0 +1,10 @@
+.git
+**/node_modules
+**/vendor
+**/dist
+**/.env
+**/.env.*
+**/*.log
+backups
+.tmp
+build

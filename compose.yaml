@@ -1,0 +1,49 @@
+name: pcd-iecpna-local
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: pcd_local
+      MYSQL_USER: pcd
+      MYSQL_PASSWORD: ${PCD_LOCAL_DB_PASSWORD:?Ejecute bash scripts/local/arrancar.sh}
+      MYSQL_ROOT_PASSWORD: ${PCD_LOCAL_ROOT_PASSWORD:?Ejecute bash scripts/local/arrancar.sh}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./database:/pcd-database:ro
+      - ./scripts/local/mysql-init.sh:/docker-entrypoint-initdb.d/10-pcd.sh:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - test "$$(MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -Nse "SELECT COUNT(*) FROM catalogo WHERE categoria='CAMPO_CRITICO_GC'")" = 6
+      interval: 5s
+      timeout: 5s
+      retries: 32
+
+  app:
+    build:
+      context: .
+      dockerfile: scripts/local/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PCD_ENV: local
+      PCD_DB_HOST: db
+      PCD_DB_NAME: pcd_local
+      PCD_DB_USER: pcd
+      PCD_DB_PASSWORD: ${PCD_LOCAL_DB_PASSWORD:?Ejecute bash scripts/local/arrancar.sh}
+      PCD_SESSION_NAME: pcd_local_sid
+      PCD_CR001_ENABLED: 'true'
+      PCD_UAT_DIGITADOR_PASSWORD: ${PCD_UAT_DIGITADOR_PASSWORD:?Ejecute bash scripts/local/arrancar.sh}
+      PCD_ADMIN_PASSWORD: ${PCD_ADMIN_PASSWORD:?Ejecute bash scripts/local/arrancar.sh}
+      PCD_REPORTES_PASSWORD: ${PCD_REPORTES_PASSWORD:?Ejecute bash scripts/local/arrancar.sh}
+    ports:
+      - '127.0.0.1:${PCD_LOCAL_PORT:-8080}:8080'
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:8080/api/v1/ready']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  mysql-data:

@@ -295,3 +295,31 @@ jobs:
           name: i00-evidencia
           path: i00-evidencia.json
           if-no-files-found: warn
+
+  instalacion-local:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar CR-001 desde un volumen nuevo
+        run: bash scripts/local/arrancar.sh
+      - name: Repetir instalación y verificar aplicación, API y catálogo
+        run: |
+          bash scripts/local/arrancar.sh
+          curl -fsS http://127.0.0.1:8080/ | grep -F '<div id="root"></div>'
+          curl -fsS http://127.0.0.1:8080/api/v1/ready | jq -e '.database.status == "up"'
+          curl -fsS http://127.0.0.1:8080/api/v1/presbiterios | jq -e '[.[].codigo] | sort == ["LAL", "LIM", "NAC"]'
+          docker compose --env-file .env.local exec -T db sh -ec '
+            db() { MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER" "$MYSQL_DATABASE" -e "$1"; }
+            test "$(db "SELECT COUNT(*) FROM organizacion WHERE padre_id IS NOT NULL")" = 36
+            test "$(db "SELECT COUNT(*) FROM usuario")" = 182
+            test "$(db "SELECT COUNT(*) FROM (SELECT sede_id FROM usuario WHERE sede_id IS NOT NULL GROUP BY sede_id HAVING COUNT(*) = 5) AS sedes")" = 36
+          '
+      - name: Estado de los contenedores
+        if: always()
+        run: |
+          if test -f .env.local; then
+            docker compose --env-file .env.local ps
+            docker compose --env-file .env.local logs --tail=80
+          fi
