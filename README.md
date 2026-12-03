@@ -47,3 +47,6 @@ Pruebas: `(cd backend && vendor/bin/phpunit)`, `php tests/api/run.php --base-url
 
 ## Desarrollo I02 (implementación y verificación CI)
 La captura Persona/Ficha de I02 se implementó en `feature/i02-captura-personas`, PR #5, con MySQL 8 de CI y **solo datos sintéticos de Persona**. La fuente de ubigeos operativa procede del XLSX entregado: 25/196/1893; **sin certificación de fecha/corte oficial INEI**. Se aprobaron H-14 y H-24, se implementó CE sin fusión automática, y se ejecutaron [28 pruebas HTTP I02 y 96 PHPUnit](docs/08-ia/I02-MATRIZ-AVANCE.md). H-40 y el GO productivo continúan pendientes.
+
+## Validación local
+[Instalación en Windows con WSL 2](docs/06-despliegue/instalacion-local.md) · [Auditoría inicial y matriz de evidencia](docs/07-auditorias/auditoria-inicial-local.md).
