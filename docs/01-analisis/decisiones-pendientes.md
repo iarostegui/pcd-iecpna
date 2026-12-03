@@ -25,7 +25,7 @@
 | ID | Pendiente | Impacto |
 |---|---|---|
 | **E1-D02** | Confirmado: al indicar `grupo_ya_existe`, mostrar el Grupo Crecer y su líder para verificación del digitador. Conservar la vinculación con grupos previamente capturados, sin maestro permanente. | I03 |
-| **H-23** | Confirmado: ante homonimia, buscar el DNI consignado en la ficha y usar la Persona de ese DNI; el registro ajeno permanece sin cambios. El permiso entre digitadores se condiciona a sede distinta o DNI distinto en homonimia. Queda por precisar el recorrido si no se encuentra el DNI o si coincide el DNI en la misma sede. | I03 |
+| **H-23** | Aprobado: identificar a la Persona existente por tipo y número de documento. Si la Persona la registró otro digitador de la misma sede, el digitador actual puede crear su propia ficha GC vinculada, dejando intacta la Persona anterior. Cuando el documento no tiene Persona registrada, la ficha física requiere registrar primero su Ficha de Persona. | I03 |
 
 | **H-40 (restante)** | El perfil responsable de la gestión de designación y aprobación es **REPORTES** (decisión funcional aprobada). Queda pendiente identificar al titular/persona institucional, documentar el acto de designación y la aprobación efectiva, finalidad, aviso, base legal aplicable y retención de datos/GPS/backups. **Sin GO productivo.** | I06/puesta en producción |
 

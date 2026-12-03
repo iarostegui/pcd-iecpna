@@ -2,7 +2,7 @@
 
 [↑ openspec](../README.md) · [↑ Índice principal](../../README.md)
 
-**Estado actual:** P01, I01 e I02 integrados en main. CR-001 está especificado y pendiente de implementación operativa.
+**Estado actual:** P01, I01 e I02 integrados en main. CR-001 en implementación y validación en PR #9. I03 tiene insumos y decisiones funcionales confirmados.
 
 Cuando una modificación se apruebe, crear una carpeta `YYYY-MM-DD-descripcion/` con:
 
@@ -18,6 +18,10 @@ Cuando una modificación se apruebe, crear una carpeta `YYYY-MM-DD-descripcion/`
 ## CR-001 — Catálogo y acceso por sede
 
 - [Propuesta](2026-12-03-cr-001-sedes/proposal.md) · [Diseño](2026-12-03-cr-001-sedes/design.md) · [Escenarios](2026-12-03-cr-001-sedes/spec.md) · [Seguimiento](2026-12-03-cr-001-sedes/tasks.md)
+
+## I03 — Líder de Grupo Crecer
+
+- [Propuesta](2026-12-03-i03-lider-gc/proposal.md) · [Diseño](2026-12-03-i03-lider-gc/design.md) · [Escenarios](2026-12-03-i03-lider-gc/spec.md) · [Seguimiento](2026-12-03-i03-lider-gc/tasks.md)
 
 ## Cambio I01 integrado
 - [2026-11-02-i01-autenticacion-contexto/](2026-11-02-i01-autenticacion-contexto/proposal.md) — autenticación, sesión, organización/sedes, contexto ADMIN y GPS opcional. Incluye `proposal.md`, `design.md`, `spec.md` Given/When/Then y `tasks.md`. **No implementa I02–I06** ni modifica tablas/columnas.

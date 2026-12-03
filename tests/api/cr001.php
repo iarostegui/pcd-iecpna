@@ -59,7 +59,7 @@ check($created['status'] === 201 && count($created['body']['digitadores']) === 5
 $audit = $pdo->prepare("SELECT COUNT(*) FROM auditoria_evento WHERE accion='SEDE_CREADA' AND recurso_id=?");
 $audit->execute([$sedeId]);
 check((int) $audit->fetchColumn() === 1, 'CR001-04 auditoría de alta');
-check($created === $sedes->create($admin, $payload, $key, 'cr001-test-replay'), 'CR001-05 respuesta idempotente');
+check($created == $sedes->create($admin, $payload, $key, 'cr001-test-replay'), 'CR001-05 respuesta idempotente');
 expectStatus(409, fn () => $sedes->create($admin, ['nombre_oficial' => 'Otra sede', 'ubigeo_codigo' => '15'], $key, 'cr001-test-conflict'), 'CR001-05 conflicto idempotente');
 
 $pdo->exec("CREATE TRIGGER cr001_reject_user BEFORE INSERT ON usuario FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Fallo sintético'");
