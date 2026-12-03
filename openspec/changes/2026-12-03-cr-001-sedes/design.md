@@ -13,3 +13,32 @@ Reutilizar autenticación, catálogos y controles CSRF. El login DIGITADOR fija 
 Incluir UBIGEO válido en el cuerpo de alta y en el hash idempotente junto con el presbiterio efectivo. Autorizar al ADMIN en backend. Insertar sede, cinco cuentas, auditoría y respuesta idempotente en la misma transacción. Usar restricciones únicas de sede y de código de cuenta. Reintentar una clave ya completada devuelve la respuesta original, mientras un cuerpo distinto produce 409. Ante colisión concurrente, recuperar la respuesta persistida después de revertir la transacción perdedora.
 
 Para sedes iniciales se propone el código `<presbiterio>-S<orden fuente de tres dígitos>`. Para altas posteriores se reservará un prefijo distinto con identidad persistente de sede. Los cinco usuarios usan el sufijo `-DIG-01` a `-DIG-05` y caben en usuario.codigo VARCHAR(80). Aprovisionar credenciales individuales mediante el flujo administrativo seguro, manteniendo las cuentas inhabilitadas hasta que se entregue y active la credencial. Excluir secretos de auditoría, respuesta idempotente, exportaciones y Git.
+
+## Delta físico de la expansión 002
+
+```mermaid
+erDiagram
+    ORGANIZACION |o--o{ ORGANIZACION : agrupa
+    UBIGEO |o--o{ ORGANIZACION : ubica
+    ORGANIZACION |o--o{ USUARIO : asigna
+    ORGANIZACION {
+        bigint id PK
+        bigint padre_id FK
+        varchar ubigeo_codigo FK
+    }
+    UBIGEO {
+        varchar codigo PK
+    }
+    USUARIO {
+        bigint id PK
+        bigint presbiterio_id FK
+        bigint sede_id FK
+    }
+```
+
+| Campo | Tipo | Nulabilidad en 002 | Integridad |
+| --- | --- | --- | --- |
+| `organizacion.ubigeo_codigo` | VARCHAR(6) | Permite NULL | FK a `ubigeo.codigo`; admite la jerarquía de 2, 4 o 6 caracteres del catálogo. |
+| `usuario.sede_id` | BIGINT UNSIGNED | Permite NULL | FK compuesta `(sede_id, presbiterio_id)` a `organizacion(id, padre_id)`; un valor exige perfil DIGITADOR y presbiterio. |
+
+La etapa de corte debe hacer cumplir la presencia de UBIGEO para sedes activas y de sede para digitadores activos. Las cuentas nacionales mantienen sede nula.
