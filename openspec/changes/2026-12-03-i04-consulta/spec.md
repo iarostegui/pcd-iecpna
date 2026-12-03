@@ -10,3 +10,4 @@
 - **CA-54:** Dada una ficha Persona propia, DIGITADOR puede corregir su fuente u observaciones con la versión vigente, conservando la Persona vinculada y el autor original.
 - **CA-98:** Dada una ficha ajena accesible en consulta, DIGITADOR recibe 403 si intenta cambiarla. ADMIN puede editar y REPORTES solo lee.
 - **PER-10:** Ante cambios efectivos se incrementa una versión y se auditan campos diferentes en la misma transacción. Reenviar los mismos datos con versión actual conserva la versión. Una versión obsoleta devuelve 409.
+- **REP-04:** Con perfil REPORTES, la consulta operacional nominativa de personas, fichas y verificación para captura de grupos devuelve 403. Los permisos de los informes nacionales se aplican en I05.

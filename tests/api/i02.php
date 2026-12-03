@@ -271,6 +271,15 @@ try {
     $line->execute(['DNI:' . $dni]);
     checkI02('I02-HTTP-16', (int) $line->fetchColumn() === 1, 'UNIQUE de identidad preservado');
 
+    $reportList = $reports->send('GET', '/personas');
+    $reportPerson = $reports->send('GET', '/personas/' . $first['body']['persona_id']);
+    $reportFicha = $reports->send('GET', '/fichas/' . $first['body']['ficha_id']);
+    $reportLeader = $reports->send('POST', '/grupos/lider-busqueda', ['tipo_documento' => 'DNI', 'numero_documento' => $dni]);
+    $reportGroup = $reports->send('GET', '/grupos/coincidencias?nombre=GRUPO-SINTETICO');
+    checkI02('REP-04', array_unique(array_column(
+        [$reportList, $reportPerson, $reportFicha, $reportLeader, $reportGroup], 'code'
+    )) === [403], 'REPORTES conserva acceso solo a funciones de informes');
+
     $fichaPath = '/fichas/' . $second['body']['ficha_id'];
     $changes = ['version' => 1, 'datos_fuente' => ['schema_version' => '1.0',
         'responsabilidades' => ['es_pastor_sede' => false]], 'observaciones' => 'CORRECCIÓN SINTÉTICA'];

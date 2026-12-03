@@ -103,7 +103,7 @@ export default function Workspace({ auth, gpsState, notice, onOpenContext, onLog
         <PersonaCapture auth={auth} />
         <GroupCapture key={auth.sede_id} />
       </>}
-      <PersonaConsultation />
+      {auth.perfil !== 'REPORTES' && <PersonaConsultation />}
     </main>
   );
 }

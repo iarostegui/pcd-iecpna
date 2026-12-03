@@ -43,7 +43,7 @@ final class PersonaController
     /** @param array<string,string> $params */
     public static function detail(Request $request, array $params): void
     {
-        $context = AuthMiddleware::requireSession();
+        $context = AuthMiddleware::requireOperationalSession();
         $id = Validation::requiredInt($params, 'id');
         $data = (new PersonaService(Db::fromEnv()->pdo()))->detail($context, $id);
         Response::json($request, 200, $data);
@@ -52,7 +52,7 @@ final class PersonaController
     /** @param array<string,string> $params */
     public static function ficha(Request $request, array $params): void
     {
-        $context = AuthMiddleware::requireSession();
+        $context = AuthMiddleware::requireOperationalSession();
         $id = Validation::requiredInt($params, 'id');
         $data = (new PersonaService(Db::fromEnv()->pdo()))->ficha($context, $id);
         Response::json($request, 200, $data);
@@ -69,7 +69,7 @@ final class PersonaController
 
     public static function list(Request $request): void
     {
-        $context = AuthMiddleware::requireSession();
+        $context = AuthMiddleware::requireOperationalSession();
         $result = (new PersonaService(Db::fromEnv()->pdo()))->list($context, $request->query);
         Response::json($request, 200, $result);
     }
