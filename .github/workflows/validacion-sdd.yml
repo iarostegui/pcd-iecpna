@@ -155,7 +155,7 @@ jobs:
           for intento in 1 2; do
             PCD_DB_NAME=pcd_cr001_test php scripts/bootstrap-provision.php --mode=cr001-uat > /tmp/cr001-aprovisionamiento.txt
           done
-          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test -N -e "SELECT CONCAT(perfil, ':', COUNT(*)) FROM usuario GROUP BY perfil ORDER BY perfil" > /tmp/cr001-cuentas.txt
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test -N -e "SELECT CONCAT(perfil, ':', COUNT(*)) FROM usuario GROUP BY perfil ORDER BY CAST(perfil AS CHAR)" > /tmp/cr001-cuentas.txt
           printf '%s\n' ADMIN:1 DIGITADOR:180 REPORTES:1 | diff - /tmp/cr001-cuentas.txt
           test "$(mysql -h127.0.0.1 -uroot -proot pcd_cr001_test -N -e "SELECT COUNT(*) FROM (SELECT sede_id FROM usuario WHERE perfil = 'DIGITADOR' AND sede_id IS NOT NULL GROUP BY sede_id HAVING COUNT(*) = 5) AS asignadas")" = 36
 
