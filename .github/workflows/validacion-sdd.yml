@@ -159,6 +159,9 @@ jobs:
           printf '%s\n' ADMIN:1 DIGITADOR:180 REPORTES:1 | diff - /tmp/cr001-cuentas.txt
           test "$(mysql -h127.0.0.1 -uroot -proot pcd_cr001_test -N -e "SELECT COUNT(*) FROM (SELECT sede_id FROM usuario WHERE perfil = 'DIGITADOR' AND sede_id IS NOT NULL GROUP BY sede_id HAVING COUNT(*) = 5) AS asignadas")" = 36
 
+      - name: Validar sesión fija y alta ADMIN CR-001
+        run: PCD_DB_NAME=pcd_cr001_test PCD_CR001_ENABLED=true php tests/api/cr001.php
+
       - name: Runner HTTP P01 (23 verificaciones)
         run: php tests/api/run.php --base-url=http://127.0.0.1:8081/api/v1
 

@@ -68,7 +68,13 @@ final class AuthService
         $presbiterioOk = $usuario !== null
             && ($usuario['perfil'] !== 'DIGITADOR' || (int) $usuario['presbiterio_id'] === $presbiterioId);
 
-        if (!$passwordOk || !$userOk || !$presbiterioOk) {
+        $sedeOk = true;
+        if ($usuario !== null && $usuario['perfil'] === 'DIGITADOR' && Env::bool('PCD_CR001_ENABLED', false)) {
+            $sede = $this->organizacion->findActiveSede((int) ($usuario['sede_id'] ?? 0));
+            $sedeOk = $sede !== null && (int) $sede['presbiterio_id'] === $presbiterioId;
+        }
+
+        if (!$passwordOk || !$userOk || !$presbiterioOk || !$sedeOk) {
             $this->loginEventos->record([
                 'usuario_id' => $usuario === null ? null : (int) $usuario['id'],
                 'presbiterio_id' => $presbiterioId,
@@ -105,7 +111,7 @@ final class AuthService
             $id = $this->sesiones->create([
                 'usuario_id' => (int) $usuario['id'],
                 'presbiterio_id' => $presbiterioId,
-                'sede_id' => null,
+                'sede_id' => $usuario['sede_id'] ?? null,
                 'hash' => $hash,
                 'ip' => $ip,
                 'user_agent' => $userAgent,
@@ -181,6 +187,10 @@ final class AuthService
 
     public function changeSede(SessionContext $context, int $sedeId): SessionContext
     {
+        if (Env::bool('PCD_CR001_ENABLED', false) && $context->perfil !== 'ADMIN') {
+            throw new HttpException(403, 'forbidden', 'Solo ADMIN puede cambiar la sede de contexto.');
+        }
+
         $sede = $this->organizacion->findActiveSede($sedeId);
 
         if ($sede === null || (int) $sede['presbiterio_id'] !== $context->presbiterioId) {
@@ -366,6 +376,14 @@ final class AuthService
             throw new HttpException(401, 'session_revoked', 'La sesión fue revocada.');
         }
 
+        if (Env::bool('PCD_CR001_ENABLED', false) && $row['perfil'] === 'DIGITADOR'
+            && ($row['usuario_sede_id'] === null || (int) $row['usuario_sede_id'] !== (int) $row['sede_id']
+                || (int) $row['sede_activa'] !== 1 || $row['sede_tipo'] !== 'SEDE'
+                || (int) $row['presbiterio_activo'] !== 1)) {
+            $this->sesiones->markRevoked((int) $row['sesion_id'], Clock::sql());
+            throw new HttpException(401, 'session_revoked', 'La sesión fue revocada.');
+        }
+
         $now = time();
         $lastSeen = Clock::timestamp((string) ($row['last_seen'] ?? $row['fecha_login']));
         $loginAt = Clock::timestamp((string) $row['fecha_login']);
@@ -420,6 +438,8 @@ final class AuthService
         if ($row === null) {
             throw new HttpException(500, 'internal_error', 'No se pudo recuperar la sesión.');
         }
+
+        $this->validateRow($row);
 
         return $this->buildContext($row);
     }

@@ -37,7 +37,7 @@ export default function Workspace({ auth, gpsState, notice, onOpenContext, onLog
           </p>
         </div>
         <div className="row">
-          {auth.perfil !== 'REPORTES' && (
+          {(auth.perfil === 'ADMIN' || (auth.perfil === 'DIGITADOR' && !auth.cr001_activo)) && (
             <button className="btn soft" type="button" onClick={onOpenContext}>
               Cambiar sede
             </button>

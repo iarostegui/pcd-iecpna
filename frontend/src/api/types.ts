@@ -46,6 +46,7 @@ export interface AuthMe {
   perfil: Perfil;
   presbiterio_id: number;
   sede_id: number | null;
+  cr001_activo?: boolean;
   csrf_token: string;
   vence_inactividad_en: string;
   vence_absoluta_en: string;
