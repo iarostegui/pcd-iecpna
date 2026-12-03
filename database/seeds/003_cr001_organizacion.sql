@@ -63,11 +63,13 @@ INSERT INTO cr001_sedes VALUES
   ('LAL', 'LAL-S036', 'MALLAN', 'MALLAN', '13');
 
 CREATE TEMPORARY TABLE cr001_precondicion (
-  valido TINYINT NOT NULL CHECK (valido = 1)
+  valido TINYINT PRIMARY KEY
 ) ENGINE=InnoDB;
+INSERT INTO cr001_precondicion VALUES (0);
 
 -- Rechazar catálogos ajenos o registros alterados. Las coincidencias exactas
 -- permiten reejecutar tras una instalación satisfactoria sin crear duplicados.
+-- Un catálogo inesperado produce 0 y aborta por clave primaria duplicada.
 INSERT INTO cr001_precondicion
 SELECT NOT EXISTS (
   SELECT 1
