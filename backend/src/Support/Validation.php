@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pcd\Support;
 
+use DateTimeImmutable;
 use Pcd\Http\HttpException;
 
 /**
@@ -120,6 +121,21 @@ final class Validation
         }
 
         return $moment->format('Y-m-d\TH:i:s\Z');
+    }
+
+    public static function optionalDate(array $query, string $key): ?DateTimeImmutable
+    {
+        if (!isset($query[$key])) {
+            return null;
+        }
+
+        $value = self::requiredString($query, $key, 10, 10);
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        if ($date === false || $date->format('Y-m-d') !== $value || $value < '1000-01-01' || $value > '9999-12-31') {
+            throw self::invalid($key, 'Indique una fecha válida en formato AAAA-MM-DD.');
+        }
+
+        return $date;
     }
 
     public static function invalid(string $field, string $message): HttpException

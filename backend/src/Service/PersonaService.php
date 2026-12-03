@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Pcd\Service;
 
-use DateTimeImmutable;
 use Pcd\Http\HttpException;
 use Pcd\Repository\AuditoriaRepository;
 use Pcd\Repository\IdempotenciaRepository;
@@ -247,8 +246,8 @@ final class PersonaService
                 throw Validation::invalid('sede_id', 'La sede no pertenece al presbiterio indicado.');
             }
         }
-        $desde = self::filterDate($query, 'desde');
-        $hasta = self::filterDate($query, 'hasta');
+        $desde = Validation::optionalDate($query, 'desde');
+        $hasta = Validation::optionalDate($query, 'hasta');
         if ($desde !== null && $hasta !== null && $desde > $hasta) {
             throw Validation::invalid('hasta', 'La fecha final debe ser igual o posterior a la inicial.');
         }
@@ -273,21 +272,6 @@ final class PersonaService
         $stmt->execute($params);
         return ['pagina' => $page, 'tamano' => $size, 'total' => $total,
             'items' => $stmt->fetchAll(PDO::FETCH_ASSOC)];
-    }
-
-    private static function filterDate(array $query, string $key): ?DateTimeImmutable
-    {
-        if (!isset($query[$key])) {
-            return null;
-        }
-
-        $value = Validation::requiredString($query, $key, 10, 10);
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-        if ($date === false || $date->format('Y-m-d') !== $value || $value < '1000-01-01' || $value > '9999-12-31') {
-            throw Validation::invalid($key, 'Indique una fecha válida en formato AAAA-MM-DD.');
-        }
-
-        return $date;
     }
 
     private function resolveAttach(int $id, array $data): int

@@ -1,6 +1,7 @@
 import PersonaCapture from './PersonaCapture';
 import GroupCapture from './GroupCapture';
 import PersonaConsultation from './PersonaConsultation';
+import ProgressReport from './ProgressReport';
 import type { AuthMe, GeoEstado } from '../api/types';
 
 interface Props {
@@ -86,8 +87,7 @@ export default function Workspace({ auth, gpsState, notice, onOpenContext, onLog
         <h2 id="alcance-i01">Sesión y contexto habilitados</h2>
         {auth.perfil === 'REPORTES' ? (
           <p>
-            El perfil REPORTES accede en modo de solo lectura. Los informes nacionales pertenecen a
-            I05 y no se habilitan en I01.
+            El perfil REPORTES accede en modo de solo lectura a informes nacionales.
           </p>
         ) : (
           <p>
@@ -103,6 +103,7 @@ export default function Workspace({ auth, gpsState, notice, onOpenContext, onLog
         <PersonaCapture auth={auth} />
         <GroupCapture key={auth.sede_id} />
       </>}
+      {auth.perfil !== 'DIGITADOR' && <ProgressReport />}
       {auth.perfil !== 'REPORTES' && <PersonaConsultation />}
     </main>
   );
