@@ -33,3 +33,7 @@ docker compose --env-file .env.local stop
 ```
 
 Si MySQL falla al inicializarse, revisa `docker compose --env-file .env.local logs db`. Para repetir una instalación limpia preservando el volumen anterior, usa un nombre de proyecto dedicado distinto con `COMPOSE_PROJECT_NAME` y un puerto local libre.
+
+## Verificar respaldo y restauración
+
+Con los contenedores iniciados y solo datos de prueba, ejecuta `bash scripts/local/verificar-respaldo.sh`. Comprueba la restauración comparando el SQL de una base independiente con el respaldo original. El script imprime el nombre de la base restaurada y guarda la copia con su huella SHA-256 en `backups/`. Conserva ambos para inspección. El respaldo contiene hashes de las cuentas sintéticas, por lo que debe mantenerse privado.

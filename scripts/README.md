@@ -53,3 +53,5 @@ Reglas:
 
 ## Instalación local CR-001
 `bash scripts/local/arrancar.sh` prepara los servicios Docker y la base dedicada. Consulta el [manual Windows/WSL](../docs/06-despliegue/instalacion-local.md).
+
+`bash scripts/local/verificar-respaldo.sh` comprueba que el esquema y los datos de la base Docker local pueden recuperarse en una base independiente. Está incorporado a la validación CI de la instalación.
