@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pcd\Service;
 
 use DateTimeImmutable;
+use Pcd\Support\Json;
 use Pcd\Support\Validation;
 
 /**
@@ -133,6 +134,43 @@ final class PersonaInputValidator
             throw Validation::invalid('correo', 'Formato de correo inválido.');
         }
 
+        $json = self::encodeSource($payload);
+
+        // H-24 aprobada: presbiterio y sede se verifican desde la sesión en
+        // PersonaService; estos seis datos personales son obligatorios.
+        // Se validan incluso cuando se anexa una ficha a Persona existente.
+        foreach (['nombres', 'apellido_paterno', 'apellido_materno',
+                   'tipo_documento', 'numero_documento', 'telefono'] as $required) {
+            if (($persona[$required] ?? null) === null) {
+                throw Validation::invalid($required, 'Este campo es obligatorio para registrar la ficha.');
+            }
+        }
+        // Resto de campos no condiciona el alta de una ficha incompleta.
+        return [
+            'persona' => $persona,
+            'ficha' => $ficha,
+            'datos_fuente' => $json,
+            'clave_identidad' => $clave,
+            'numero_norm' => $norm,
+            'advertencias' => $warnings,
+        ];
+    }
+
+    public static function normalizeSource(mixed $source): ?string
+    {
+        if ($source === null) {
+            return null;
+        }
+        if (!is_array($source) || ($source['schema_version'] ?? null) !== '1.0'
+            || array_diff(array_keys($source), ['schema_version', 'conyuge', 'responsabilidades']) !== []) {
+            throw Validation::invalid('datos_fuente', 'Estructura de fuente Persona o versión inválida.');
+        }
+
+        return self::encodeSource($source) ?? Json::encode(['schema_version' => '1.0']);
+    }
+
+    private static function encodeSource(array $payload): ?string
+    {
         $fuente = [];
         foreach (['conyuge', 'responsabilidades'] as $section) {
             if (!array_key_exists($section, $payload) || $payload[$section] === null) {
@@ -168,29 +206,10 @@ final class PersonaInputValidator
             }
             $fuente[$section] = $clean;
         }
-        $json = $fuente === [] ? null : json_encode(
+        return $fuente === [] ? null : json_encode(
             array_merge(['schema_version' => '1.0'], $fuente),
             JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
         );
-
-        // H-24 aprobada: presbiterio y sede se verifican desde la sesión en
-        // PersonaService; estos seis datos personales son obligatorios.
-        // Se validan incluso cuando se anexa una ficha a Persona existente.
-        foreach (['nombres', 'apellido_paterno', 'apellido_materno',
-                   'tipo_documento', 'numero_documento', 'telefono'] as $required) {
-            if (($persona[$required] ?? null) === null) {
-                throw Validation::invalid($required, 'Este campo es obligatorio para registrar la ficha.');
-            }
-        }
-        // Resto de campos no condiciona el alta de una ficha incompleta.
-        return [
-            'persona' => $persona,
-            'ficha' => $ficha,
-            'datos_fuente' => $json,
-            'clave_identidad' => $clave,
-            'numero_norm' => $norm,
-            'advertencias' => $warnings,
-        ];
     }
 
     public static function date(mixed $value, string $key): ?string

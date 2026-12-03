@@ -123,18 +123,18 @@ final class App
         $router->add('PUT', '/contexto/presbiterio', [ContextoController::class, 'presbiterio']);
         $router->add('PUT', '/contexto/sede', [ContextoController::class, 'sede']);
 
-        // I02 — captura Persona/Ficha y lectura mínima para anexar, sin PATCH de I04.
+        // I02/I04 — captura, consulta y corrección de la ficha Persona.
         $router->add('POST', '/personas', [PersonaController::class, 'create']);
         $router->add('GET', '/personas', [PersonaController::class, 'list']);
         $router->add('GET', '/personas/{id}', [PersonaController::class, 'detail']);
         $router->add('POST', '/personas/{id}/fichas', [PersonaController::class, 'append']);
         $router->add('GET', '/fichas/{id}', [PersonaController::class, 'ficha']);
+        $router->add('PATCH', '/fichas/{id}', [PersonaController::class, 'updateFicha']);
 
         $router->add('POST', '/grupos/lider-busqueda', [GrupoController::class, 'identifyLeader']);
         $router->add('GET', '/grupos/coincidencias', [GrupoController::class, 'existingGroups']);
         $router->add('POST', '/personas/{id}/grupos', [GrupoController::class, 'create']);
 
-        // I04 implementará edición por PATCH.
         $router->add('GET', '/catalogos', [CatalogoController::class, 'catalogos']);
         $router->add('GET', '/ubigeos', [CatalogoController::class, 'ubigeos']);
 

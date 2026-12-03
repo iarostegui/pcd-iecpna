@@ -23,6 +23,8 @@ interface Detail {
   version: number;
   fecha_papel: string | null;
   observaciones: string | null;
+  datos_fuente: Record<string, unknown> | null;
+  puede_editar: boolean;
 }
 
 export default function PersonaConsultation() {
@@ -31,6 +33,7 @@ export default function PersonaConsultation() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function load(nextPage: number, query: string) {
     const params = new URLSearchParams(query);
@@ -38,6 +41,7 @@ export default function PersonaConsultation() {
     setBusy(true);
     setError(null);
     setDetail(null);
+    setNotice(null);
     try {
       setPage(await api.get<Page>(`/personas?${params}`));
       setFilters(query);
@@ -61,10 +65,32 @@ export default function PersonaConsultation() {
     setBusy(true);
     setError(null);
     setDetail(null);
+    setNotice(null);
     try {
       setDetail(await api.get<Detail>(`/fichas/${id}`));
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : 'No se pudo abrir la ficha.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveObservations(event: FormEvent<HTMLFormElement>, record: Detail) {
+    event.preventDefault();
+    const observations = new FormData(event.currentTarget).get('observaciones');
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await api.patch<Detail>(`/fichas/${record.ficha_id}`, {
+        version: record.version,
+        datos_fuente: record.datos_fuente,
+        observaciones: observations === '' ? null : observations,
+      });
+      setDetail(updated);
+      setNotice('Observaciones guardadas.');
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : 'No se pudo guardar la ficha.');
     } finally {
       setBusy(false);
     }
@@ -86,7 +112,8 @@ export default function PersonaConsultation() {
           </div>
         </fieldset>
       </form>
-      {busy && <p role="status">Cargando consulta…</p>}
+      {busy && <p role="status">Procesando…</p>}
+      {notice !== null && <p role="status">{notice}</p>}
       {error !== null && <p className="notice warn" role="alert">{error}</p>}
       {page !== null && (
         <>
@@ -118,6 +145,15 @@ export default function PersonaConsultation() {
             <div><dt>Fecha en papel</dt><dd>{detail.fecha_papel ?? 'Sin registrar'}</dd></div>
             <div><dt>Observaciones</dt><dd>{detail.observaciones ?? 'Sin registrar'}</dd></div>
           </dl>
+          {detail.puede_editar && (
+            <form key={`${detail.ficha_id}/${detail.version}`} onSubmit={(event) => void saveObservations(event, detail)}>
+              <label className="field">
+                Corregir observaciones
+                <textarea name="observaciones" defaultValue={detail.observaciones ?? ''} disabled={busy} />
+              </label>
+              <button className="btn soft" type="submit" disabled={busy}>Guardar observaciones</button>
+            </form>
+          )}
         </section>
       )}
     </section>

@@ -13,7 +13,7 @@ use Pcd\Support\Validation;
 
 /**
  * I02: alta Persona/Ficha y lecturas necesarias para reutilización.
- * PATCH se reserva a I04 (edición auditada), sin simularla.
+ * I04 agrega consulta y corrección auditada de fichas Persona.
  */
 final class PersonaController
 {
@@ -56,6 +56,15 @@ final class PersonaController
         $id = Validation::requiredInt($params, 'id');
         $data = (new PersonaService(Db::fromEnv()->pdo()))->ficha($context, $id);
         Response::json($request, 200, $data);
+    }
+
+    /** @param array<string,string> $params */
+    public static function updateFicha(Request $request, array $params): void
+    {
+        $context = AuthMiddleware::requireSessionAndCsrf($request);
+        $id = Validation::requiredInt($params, 'id');
+        $service = new PersonaService(Db::fromEnv()->pdo());
+        Response::json($request, 200, $service->updateFicha($context, $id, $request->json(), $request->requestId));
     }
 
     public static function list(Request $request): void

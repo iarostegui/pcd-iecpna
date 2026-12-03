@@ -271,6 +271,30 @@ try {
     $line->execute(['DNI:' . $dni]);
     checkI02('I02-HTTP-16', (int) $line->fetchColumn() === 1, 'UNIQUE de identidad preservado');
 
+    $fichaPath = '/fichas/' . $second['body']['ficha_id'];
+    $changes = ['version' => 1, 'datos_fuente' => ['schema_version' => '1.0',
+        'responsabilidades' => ['es_pastor_sede' => false]], 'observaciones' => 'CORRECCIÓN SINTÉTICA'];
+    $denied = $lim->send('PATCH', $fichaPath, $changes);
+    $readOnly = $reports->send('PATCH', $fichaPath, $changes);
+    checkI02('CA-98', $denied['code'] === 403 && $readOnly['code'] === 403, 'bloquear digitador ajeno y REPORTES');
+    $updated = $tru->send('PATCH', $fichaPath, $changes);
+    $stale = $tru->send('PATCH', $fichaPath, $changes);
+    $repeated = $tru->send('PATCH', $fichaPath, array_replace($changes, ['version' => 2]));
+    checkI02('CA-54', $updated['code'] === 200 && ($updated['body']['version'] ?? null) === 2
+        && ($updated['body']['created_by'] ?? null) === ($b['body']['usuario_id'] ?? null),
+        'guardar corrección y preservar autor');
+    checkI02('PER-10', $stale['code'] === 409 && $repeated['code'] === 200
+        && ($repeated['body']['version'] ?? null) === 2, 'conflicto de versión y guardado sin cambios');
+    $auditQuery = $pdo->prepare(
+        "SELECT actor_codigo, despues_json FROM auditoria_evento WHERE recurso_tipo = 'FICHA' AND recurso_id = ?"
+    );
+    $auditQuery->execute([$second['body']['ficha_id']]);
+    $events = $auditQuery->fetchAll(PDO::FETCH_ASSOC);
+    $auditChanges = json_decode($events[0]['despues_json'] ?? '{}', true);
+    checkI02('AUD-02', count($events) === 1 && $events[0]['actor_codigo'] === 'TRU-DIG-01'
+        && count($auditChanges) === 2 && ($auditChanges['observaciones'] ?? '') === $changes['observaciones'],
+        'auditoría diferencial registra un solo evento con actor');
+
     // Concurrencia real: dos sesiones del mismo usuario, misma clave/payload.
     $limOther = new I02Client($base); $auths[] = $limOther;
     $limOtherLogin = $limOther->login((int) $ids['LIM'], 'LIM-DIG-01', $password);
@@ -316,6 +340,7 @@ try {
                 $pdo->prepare('DELETE FROM idempotencia WHERE clave = ?')->execute([$key]);
             }
             foreach (array_unique($clean['fichas']) as $id) {
+                $pdo->prepare("DELETE FROM auditoria_evento WHERE recurso_tipo = 'FICHA' AND recurso_id = ?")->execute([$id]);
                 $pdo->prepare('DELETE FROM ficha WHERE id = ?')->execute([$id]);
             }
             foreach (array_unique($clean['personas']) as $id) {

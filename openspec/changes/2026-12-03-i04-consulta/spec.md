@@ -4,3 +4,9 @@
 - **CA-78:** Dada una sede y su presbiterio, cuando se filtra por uno o ambos, las fichas corresponden al filtro. Ante una combinación incompatible se recibe 422.
 - **ALC-07:** Dadas fichas registradas antes, dentro y después del intervalo consultado, cuando se ingresan fechas válidas, solo se muestran las fichas del intervalo. Una fecha imposible o un rango invertido devuelve 422.
 - **CA-98 (lectura):** Dada una ficha de otro autor/presbiterio, un digitador autenticado puede consultar el detalle conforme a H-12.
+
+## Edición de ficha Persona
+
+- **CA-54:** Dada una ficha Persona propia, DIGITADOR puede corregir su fuente u observaciones con la versión vigente, conservando la Persona vinculada y el autor original.
+- **CA-98:** Dada una ficha ajena accesible en consulta, DIGITADOR recibe 403 si intenta cambiarla. ADMIN puede editar y REPORTES solo lee.
+- **PER-10:** Ante cambios efectivos se incrementa una versión y se auditan campos diferentes en la misma transacción. Reenviar los mismos datos con versión actual conserva la versión. Una versión obsoleta devuelve 409.
