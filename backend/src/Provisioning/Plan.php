@@ -52,6 +52,37 @@ final class Plan
         return $users;
     }
 
+    public const DIGITADORES_POR_SEDE = 5;
+
+    /** @param list<array{id:int, codigo:string, presbiterio_id:int, presbiterio_codigo:string}> $sedes */
+    public static function buildForSedes(array $sedes): array
+    {
+        $users = self::nationalUsers();
+        $seen = array_fill_keys(array_column($users, 'codigo'), true);
+
+        foreach ($sedes as $sede) {
+            $code = $sede['codigo'];
+            if (!preg_match('/\A[A-Z0-9-]{1,50}\z/', $code) || $sede['id'] < 1 || $sede['presbiterio_id'] < 1) {
+                throw new InvalidArgumentException('Sede sin código o sin relación organizacional válida.');
+            }
+
+            for ($slot = 1; $slot <= self::DIGITADORES_POR_SEDE; $slot++) {
+                $userCode = sprintf('%s-DIG-%02d', $code, $slot);
+                self::assertUnique($seen, $userCode);
+                $users[] = [
+                    'codigo' => $userCode,
+                    'nombre_display' => sprintf('Digitador %s %02d', $code, $slot),
+                    'perfil' => 'DIGITADOR',
+                    'presbiterio_id' => $sede['presbiterio_id'],
+                    'presbiterio_codigo' => $sede['presbiterio_codigo'],
+                    'sede_id' => $sede['id'],
+                ];
+            }
+        }
+
+        return $users;
+    }
+
     /** @return list<array{codigo:string, nombre_display:string, perfil:string, presbiterio_id:int|null, presbiterio_codigo:string|null}> */
     public static function adminOnly(): array
     {
