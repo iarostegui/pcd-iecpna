@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pcd\Service;
 
+use DateTimeImmutable;
 use Pcd\Http\HttpException;
 use Pcd\Repository\IdempotenciaRepository;
 use Pcd\Support\Json;
@@ -173,6 +174,26 @@ final class PersonaService
                 $params[] = Validation::requiredInt($query, $key);
             }
         }
+        if (isset($query['presbiterio_id'], $query['sede_id'])) {
+            $parent = $this->pdo->prepare("SELECT padre_id FROM organizacion WHERE id = ? AND tipo = 'SEDE'");
+            $parent->execute([Validation::requiredInt($query, 'sede_id')]);
+            if ((int) $parent->fetchColumn() !== Validation::requiredInt($query, 'presbiterio_id')) {
+                throw Validation::invalid('sede_id', 'La sede no pertenece al presbiterio indicado.');
+            }
+        }
+        $desde = self::filterDate($query, 'desde');
+        $hasta = self::filterDate($query, 'hasta');
+        if ($desde !== null && $hasta !== null && $desde > $hasta) {
+            throw Validation::invalid('hasta', 'La fecha final debe ser igual o posterior a la inicial.');
+        }
+        if ($desde !== null) {
+            $where .= ' AND f.created_at >= ?';
+            $params[] = $desde->format('Y-m-d');
+        }
+        if ($hasta !== null) {
+            $where .= ' AND f.created_at <= ?';
+            $params[] = $hasta->format('Y-m-d') . ' 23:59:59.999999';
+        }
         $count = $this->pdo->prepare("SELECT COUNT(*) FROM ficha f WHERE $where");
         $count->execute($params);
         $total = (int) $count->fetchColumn();
@@ -186,6 +207,21 @@ final class PersonaService
         $stmt->execute($params);
         return ['pagina' => $page, 'tamano' => $size, 'total' => $total,
             'items' => $stmt->fetchAll(PDO::FETCH_ASSOC)];
+    }
+
+    private static function filterDate(array $query, string $key): ?DateTimeImmutable
+    {
+        if (!isset($query[$key])) {
+            return null;
+        }
+
+        $value = Validation::requiredString($query, $key, 10, 10);
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        if ($date === false || $date->format('Y-m-d') !== $value || $value < '1000-01-01' || $value > '9999-12-31') {
+            throw Validation::invalid($key, 'Indique una fecha válida en formato AAAA-MM-DD.');
+        }
+
+        return $date;
     }
 
     private function resolveAttach(int $id, array $data): int

@@ -158,6 +158,25 @@ try {
     checkI02('I02-HTTP-06', $second['code'] === 201
         && ($second['body']['persona_reutilizada'] ?? false) === true
         && $second['body']['persona_id'] === $first['body']['persona_id'], 'reutilización entre presbiterios');
+    $all = $lim->send('GET', '/personas');
+    $items = array_column($all['body']['items'] ?? [], 'ficha_id');
+    checkI02('CA-97', $all['code'] === 200 && in_array($first['body']['ficha_id'], $items, true)
+        && in_array($second['body']['ficha_id'] ?? null, $items, true), 'consulta general entre presbiterios');
+    if (!isset($second['body']['ficha_id'])) throw new RuntimeException('Falta la segunda ficha sintética.');
+    $pdo->prepare("UPDATE ficha SET created_at = '2026-11-01 23:59:59.999999' WHERE id = ?")
+        ->execute([$second['body']['ficha_id']]);
+    $recordDate = '2026-11-01';
+    $filterPath = '/personas?presbiterio_id=' . $ids['TRU'] . '&sede_id=' . $sedeB['body']['id'];
+    $filtered = $lim->send('GET', $filterPath . '&desde=' . $recordDate . '&hasta=' . $recordDate);
+    checkI02('CA-78', $filtered['code'] === 200 && array_column($filtered['body']['items'] ?? [], 'ficha_id')
+        === [$second['body']['ficha_id'] ?? null], 'combinar filtros sede, presbiterio y fecha UTC');
+    $mismatch = $lim->send('GET', '/personas?presbiterio_id=' . $ids['LIM'] . '&sede_id=' . $sedeB['body']['id']);
+    checkI02('CA-78-INCOMPATIBLE', $mismatch['code'] === 422, 'rechazar sede de otro presbiterio');
+    $past = $lim->send('GET', $filterPath . '&hasta=2000-12-31');
+    $invalid = $lim->send('GET', '/personas?desde=2026-02-30');
+    $inverted = $lim->send('GET', '/personas?desde=2026-03-01&hasta=2026-02-28');
+    checkI02('I04-FECHA', $past['code'] === 200 && ($past['body']['total'] ?? null) === 0
+        && $invalid['code'] === 422 && $inverted['code'] === 422, 'exclusión por fecha y rangos inválidos');
     $detail = $tru->send('GET', '/personas/' . $first['body']['persona_id']);
     checkI02('I02-HTTP-07', $detail['code'] === 200
         && ($detail['body']['persona']['nombres'] ?? '') === 'PERSONA PRUEBA CI'

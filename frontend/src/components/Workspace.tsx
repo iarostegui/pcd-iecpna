@@ -1,5 +1,6 @@
 import PersonaCapture from './PersonaCapture';
 import GroupCapture from './GroupCapture';
+import PersonaConsultation from './PersonaConsultation';
 import type { AuthMe, GeoEstado } from '../api/types';
 
 interface Props {
@@ -102,6 +103,7 @@ export default function Workspace({ auth, gpsState, notice, onOpenContext, onLog
         <PersonaCapture auth={auth} />
         <GroupCapture key={auth.sede_id} />
       </>}
+      <PersonaConsultation />
     </main>
   );
 }
