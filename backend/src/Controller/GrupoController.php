@@ -15,14 +15,15 @@ final class GrupoController
 {
     public static function identifyLeader(Request $request): void
     {
-        AuthMiddleware::requireSessionAndCsrf($request);
+        AuthMiddleware::requireOperationalSession();
+        AuthMiddleware::requireCsrf($request);
         $data = (new GrupoService(Db::fromEnv()->pdo()))->identifyLeader($request->json());
         Response::json($request, 200, $data);
     }
 
     public static function existingGroups(Request $request): void
     {
-        $context = AuthMiddleware::requireSession();
+        $context = AuthMiddleware::requireOperationalSession();
         $name = Validation::requiredString($request->query, 'nombre', 1, 220);
         $data = (new GrupoService(Db::fromEnv()->pdo()))->existingGroups($context, $name);
         Response::json($request, 200, $data);

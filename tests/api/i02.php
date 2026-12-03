@@ -158,6 +158,25 @@ try {
     checkI02('I02-HTTP-06', $second['code'] === 201
         && ($second['body']['persona_reutilizada'] ?? false) === true
         && $second['body']['persona_id'] === $first['body']['persona_id'], 'reutilización entre presbiterios');
+    $all = $lim->send('GET', '/personas');
+    $items = array_column($all['body']['items'] ?? [], 'ficha_id');
+    checkI02('CA-97', $all['code'] === 200 && in_array($first['body']['ficha_id'], $items, true)
+        && in_array($second['body']['ficha_id'] ?? null, $items, true), 'consulta general entre presbiterios');
+    if (!isset($second['body']['ficha_id'])) throw new RuntimeException('Falta la segunda ficha sintética.');
+    $pdo->prepare("UPDATE ficha SET created_at = '2026-11-01 23:59:59.999999' WHERE id = ?")
+        ->execute([$second['body']['ficha_id']]);
+    $recordDate = '2026-11-01';
+    $filterPath = '/personas?presbiterio_id=' . $ids['TRU'] . '&sede_id=' . $sedeB['body']['id'];
+    $filtered = $lim->send('GET', $filterPath . '&desde=' . $recordDate . '&hasta=' . $recordDate);
+    checkI02('CA-78', $filtered['code'] === 200 && array_column($filtered['body']['items'] ?? [], 'ficha_id')
+        === [$second['body']['ficha_id'] ?? null], 'combinar filtros sede, presbiterio y fecha UTC');
+    $mismatch = $lim->send('GET', '/personas?presbiterio_id=' . $ids['LIM'] . '&sede_id=' . $sedeB['body']['id']);
+    checkI02('CA-78-INCOMPATIBLE', $mismatch['code'] === 422, 'rechazar sede de otro presbiterio');
+    $past = $lim->send('GET', $filterPath . '&hasta=2000-12-31');
+    $invalid = $lim->send('GET', '/personas?desde=2026-02-30');
+    $inverted = $lim->send('GET', '/personas?desde=2026-03-01&hasta=2026-02-28');
+    checkI02('I04-FECHA', $past['code'] === 200 && ($past['body']['total'] ?? null) === 0
+        && $invalid['code'] === 422 && $inverted['code'] === 422, 'exclusión por fecha y rangos inválidos');
     $detail = $tru->send('GET', '/personas/' . $first['body']['persona_id']);
     checkI02('I02-HTTP-07', $detail['code'] === 200
         && ($detail['body']['persona']['nombres'] ?? '') === 'PERSONA PRUEBA CI'
@@ -252,6 +271,39 @@ try {
     $line->execute(['DNI:' . $dni]);
     checkI02('I02-HTTP-16', (int) $line->fetchColumn() === 1, 'UNIQUE de identidad preservado');
 
+    $reportList = $reports->send('GET', '/personas');
+    $reportPerson = $reports->send('GET', '/personas/' . $first['body']['persona_id']);
+    $reportFicha = $reports->send('GET', '/fichas/' . $first['body']['ficha_id']);
+    $reportLeader = $reports->send('POST', '/grupos/lider-busqueda', ['tipo_documento' => 'DNI', 'numero_documento' => $dni]);
+    $reportGroup = $reports->send('GET', '/grupos/coincidencias?nombre=GRUPO-SINTETICO');
+    checkI02('REP-04', array_unique(array_column(
+        [$reportList, $reportPerson, $reportFicha, $reportLeader, $reportGroup], 'code'
+    )) === [403], 'REPORTES conserva acceso solo a funciones de informes');
+
+    $fichaPath = '/fichas/' . $second['body']['ficha_id'];
+    $changes = ['version' => 1, 'datos_fuente' => ['schema_version' => '1.0',
+        'responsabilidades' => ['es_pastor_sede' => false]], 'observaciones' => 'CORRECCIÓN SINTÉTICA'];
+    $denied = $lim->send('PATCH', $fichaPath, $changes);
+    $readOnly = $reports->send('PATCH', $fichaPath, $changes);
+    checkI02('CA-98', $denied['code'] === 403 && $readOnly['code'] === 403, 'bloquear digitador ajeno y REPORTES');
+    $updated = $tru->send('PATCH', $fichaPath, $changes);
+    $stale = $tru->send('PATCH', $fichaPath, $changes);
+    $repeated = $tru->send('PATCH', $fichaPath, array_replace($changes, ['version' => 2]));
+    checkI02('CA-54', $updated['code'] === 200 && ($updated['body']['version'] ?? null) === 2
+        && ($updated['body']['created_by'] ?? null) === ($b['body']['usuario_id'] ?? null),
+        'guardar corrección y preservar autor');
+    checkI02('PER-10', $stale['code'] === 409 && $repeated['code'] === 200
+        && ($repeated['body']['version'] ?? null) === 2, 'conflicto de versión y guardado sin cambios');
+    $auditQuery = $pdo->prepare(
+        "SELECT actor_codigo, despues_json FROM auditoria_evento WHERE recurso_tipo = 'FICHA' AND recurso_id = ?"
+    );
+    $auditQuery->execute([$second['body']['ficha_id']]);
+    $events = $auditQuery->fetchAll(PDO::FETCH_ASSOC);
+    $auditChanges = json_decode($events[0]['despues_json'] ?? '{}', true);
+    checkI02('AUD-02', count($events) === 1 && $events[0]['actor_codigo'] === 'TRU-DIG-01'
+        && count($auditChanges) === 2 && ($auditChanges['observaciones'] ?? '') === $changes['observaciones'],
+        'auditoría diferencial registra un solo evento con actor');
+
     // Concurrencia real: dos sesiones del mismo usuario, misma clave/payload.
     $limOther = new I02Client($base); $auths[] = $limOther;
     $limOtherLogin = $limOther->login((int) $ids['LIM'], 'LIM-DIG-01', $password);
@@ -297,6 +349,7 @@ try {
                 $pdo->prepare('DELETE FROM idempotencia WHERE clave = ?')->execute([$key]);
             }
             foreach (array_unique($clean['fichas']) as $id) {
+                $pdo->prepare("DELETE FROM auditoria_evento WHERE recurso_tipo = 'FICHA' AND recurso_id = ?")->execute([$id]);
                 $pdo->prepare('DELETE FROM ficha WHERE id = ?')->execute([$id]);
             }
             foreach (array_unique($clean['personas']) as $id) {

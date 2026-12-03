@@ -40,3 +40,6 @@ Cuando una modificación se apruebe, crear una carpeta `YYYY-MM-DD-descripcion/`
 **Cambios históricos:** `2026-10-31-levantamiento-etapa-1`, `etapa-2`, `etapa-3` documentan la evolución de decisiones V3. Cualquier referencia a 17 tablas, subtype o `alcance_consulta` queda reemplazada por [V4](../../docs/01-analisis/decisiones-pendientes.md). **Cambio vigente de preparación**: [Etapa 4](2026-11-01-etapa-4-produccion/README.md).
 
 - `2026-11-03-i02-captura-personas/`: captura Persona/Ficha integrada en main; H-24 aprobada para Persona.
+
+## I04 — Consulta y edición
+[Propuesta](2026-12-03-i04-consulta/proposal.md) · [Diseño](2026-12-03-i04-consulta/design.md) · [Escenarios](2026-12-03-i04-consulta/spec.md) · [Seguimiento](2026-12-03-i04-consulta/tasks.md).

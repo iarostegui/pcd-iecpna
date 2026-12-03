@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Pcd\Service;
 
+use DateTimeImmutable;
 use Pcd\Http\HttpException;
+use Pcd\Repository\AuditoriaRepository;
 use Pcd\Repository\IdempotenciaRepository;
+use Pcd\Support\Ip;
 use Pcd\Support\Json;
 use Pcd\Support\Validation;
 use PDO;
@@ -157,6 +160,70 @@ final class PersonaService
     }
 
     /** @return array<string,mixed> */
+    public function updateFicha(SessionContext $context, int $id, array $payload, string $requestId): array
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $query = $this->pdo->prepare(
+                "SELECT created_by, version, observaciones, datos_fuente_json
+                   FROM ficha WHERE id = ? AND tipo_ficha = 'PERSONA' FOR UPDATE"
+            );
+            $query->execute([$id]);
+            $row = $query->fetch(PDO::FETCH_ASSOC);
+            if ($row === false) {
+                throw new HttpException(404, 'not_found', 'Ficha no encontrada.');
+            }
+            if (!$this->mayEditFicha($context, (int) $row['created_by'])) {
+                throw new HttpException(403, 'forbidden', 'No tiene permiso para modificar esta ficha.');
+            }
+            if (Validation::requiredInt($payload, 'version') !== (int) $row['version']) {
+                throw new HttpException(409, 'version_conflict', 'La ficha cambió. Consulte su última versión.');
+            }
+            if (!array_key_exists('datos_fuente', $payload)
+                || array_diff(array_keys($payload), ['version', 'datos_fuente', 'observaciones']) !== []) {
+                throw Validation::invalid('datos_fuente', 'Indique la fuente y solo los campos editables de la ficha.');
+            }
+
+            $source = PersonaInputValidator::normalizeSource($payload['datos_fuente']);
+            $observations = array_key_exists('observaciones', $payload)
+                ? Validation::optionalString($payload, 'observaciones', PersonaInputValidator::FICHA['observaciones'])
+                : $row['observaciones'];
+            $previous = [
+                'datos_fuente' => Json::decodeObject($row['datos_fuente_json']),
+                'observaciones' => $row['observaciones'],
+            ];
+            $current = [
+                'datos_fuente' => Json::decodeObject($source),
+                'observaciones' => $observations,
+            ];
+            $before = $after = [];
+            foreach ($current as $key => $value) {
+                if (Json::canonical($previous[$key]) !== Json::canonical($value)) {
+                    $before[$key] = $previous[$key];
+                    $after[$key] = $value;
+                }
+            }
+            if ($after !== []) {
+                $update = $this->pdo->prepare(
+                    'UPDATE ficha SET datos_fuente_json = ?, observaciones = ?, updated_by = ?, version = version + 1 WHERE id = ?'
+                );
+                $update->execute([$source, $observations, $context->usuarioId, $id]);
+                (new AuditoriaRepository($this->pdo))->record(
+                    $requestId, $context->sesionId, $context->usuarioId, $context->usuarioCodigo, $context->perfil,
+                    'FICHA_MODIFICADA', 'FICHA', $id, Ip::fromGlobals(), $before, $after,
+                );
+            }
+
+            $result = $this->ficha($context, $id);
+            $this->pdo->commit();
+            return $result;
+        } catch (Throwable $error) {
+            $this->rollback();
+            throw $error;
+        }
+    }
+
+    /** @return array<string,mixed> */
     public function list(SessionContext $context, array $query): array
     {
         $page = isset($query['pagina']) ? Validation::requiredInt($query, 'pagina') : 1;
@@ -173,6 +240,26 @@ final class PersonaService
                 $params[] = Validation::requiredInt($query, $key);
             }
         }
+        if (isset($query['presbiterio_id'], $query['sede_id'])) {
+            $parent = $this->pdo->prepare("SELECT padre_id FROM organizacion WHERE id = ? AND tipo = 'SEDE'");
+            $parent->execute([Validation::requiredInt($query, 'sede_id')]);
+            if ((int) $parent->fetchColumn() !== Validation::requiredInt($query, 'presbiterio_id')) {
+                throw Validation::invalid('sede_id', 'La sede no pertenece al presbiterio indicado.');
+            }
+        }
+        $desde = self::filterDate($query, 'desde');
+        $hasta = self::filterDate($query, 'hasta');
+        if ($desde !== null && $hasta !== null && $desde > $hasta) {
+            throw Validation::invalid('hasta', 'La fecha final debe ser igual o posterior a la inicial.');
+        }
+        if ($desde !== null) {
+            $where .= ' AND f.created_at >= ?';
+            $params[] = $desde->format('Y-m-d');
+        }
+        if ($hasta !== null) {
+            $where .= ' AND f.created_at <= ?';
+            $params[] = $hasta->format('Y-m-d') . ' 23:59:59.999999';
+        }
         $count = $this->pdo->prepare("SELECT COUNT(*) FROM ficha f WHERE $where");
         $count->execute($params);
         $total = (int) $count->fetchColumn();
@@ -186,6 +273,21 @@ final class PersonaService
         $stmt->execute($params);
         return ['pagina' => $page, 'tamano' => $size, 'total' => $total,
             'items' => $stmt->fetchAll(PDO::FETCH_ASSOC)];
+    }
+
+    private static function filterDate(array $query, string $key): ?DateTimeImmutable
+    {
+        if (!isset($query[$key])) {
+            return null;
+        }
+
+        $value = Validation::requiredString($query, $key, 10, 10);
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        if ($date === false || $date->format('Y-m-d') !== $value || $value < '1000-01-01' || $value > '9999-12-31') {
+            throw Validation::invalid($key, 'Indique una fecha válida en formato AAAA-MM-DD.');
+        }
+
+        return $date;
     }
 
     private function resolveAttach(int $id, array $data): int
@@ -309,8 +411,13 @@ final class PersonaService
             'observaciones' => $row['observaciones'],
             'control_papel' => $row['control_papel'],
             'datos_fuente' => Json::decodeObject($row['datos_fuente_json'] === null ? null : (string) $row['datos_fuente_json']),
-            'puede_editar' => $ctx->perfil === 'ADMIN' || ($ctx->perfil === 'DIGITADOR' && $ctx->usuarioId === (int) $row['created_by']),
+            'puede_editar' => $this->mayEditFicha($ctx, (int) $row['created_by']),
         ];
+    }
+
+    private function mayEditFicha(SessionContext $context, int $author): bool
+    {
+        return $context->perfil === 'ADMIN' || ($context->perfil === 'DIGITADOR' && $context->usuarioId === $author);
     }
 
     private function rollback(): void
