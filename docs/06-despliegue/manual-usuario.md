@@ -13,7 +13,7 @@ Usa cuentas y fichas sintéticas en la aplicación local. Los pasos corresponden
 
 ## Consultar y corregir una ficha
 
-En **Consulta de fichas Persona**, presiona **Consultar** para ver resultados o filtra por presbiterio, sede, digitador y fechas de digitación. Usa **Anterior** y **Siguiente** para navegar. Selecciona **Ver ficha** para consultar su versión, fecha en papel y observaciones.
+En **Consulta de fichas Persona**, presiona **Consultar** para ver resultados o filtra por presbiterio, sede, digitador y fechas de digitación. Puedes buscar por tipo y número de documento, por nombre o apellidos, o por el número impreso de la ficha. Los criterios se combinan con los filtros elegidos. Usa **Anterior** y **Siguiente** para navegar. Selecciona **Ver ficha** para consultar su versión, fecha en papel y observaciones.
 
 En una ficha que te pertenece, usa **Corregir observaciones** y guarda. ADMIN puede corregir observaciones con su propia cuenta y el registro conserva el autor original. Si otro usuario actualizó la ficha durante la edición, vuelve a abrir el detalle y revisa la última versión antes de guardar.
 

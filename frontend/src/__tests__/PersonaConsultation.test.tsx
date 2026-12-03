@@ -10,12 +10,13 @@ it('conserva filtros al paginar y permite leer una ficha del resultado', async (
   };
   mockApi([
     {
-      method: 'GET', path: '/api/v1/personas?sede_id=7&desde=2026-11-01&pagina=1',
-      response: () => jsonResponse(200, { pagina: 1, tamano: 1, total: 2, items: [item] }),
-    },
-    {
-      method: 'GET', path: '/api/v1/personas?sede_id=7&desde=2026-11-01&pagina=2',
-      response: () => jsonResponse(200, { pagina: 2, tamano: 1, total: 2, items: [{ ...item, ficha_id: 43 }] }),
+      method: 'POST', path: '/api/v1/personas/busqueda',
+      response: (init) => {
+        const body = JSON.parse(String(init?.body));
+        expect(body).toEqual({ nombre: 'Prueba', sede_id: '7', desde: '2026-11-01', pagina: body.pagina });
+        const page = Number(body.pagina);
+        return jsonResponse(200, { pagina: page, tamano: 1, total: 2, items: [{ ...item, ficha_id: 41 + page }] });
+      },
     },
     {
       method: 'GET', path: '/api/v1/fichas/43',
@@ -23,6 +24,7 @@ it('conserva filtros al paginar y permite leer una ficha del resultado', async (
     },
   ]);
   render(<PersonaConsultation />);
+  fireEvent.change(screen.getByLabelText('Nombre o apellidos'), { target: { value: 'Prueba' } });
   fireEvent.change(screen.getByLabelText('ID de sede'), { target: { value: '7' } });
   fireEvent.change(screen.getByLabelText('Registro desde'), { target: { value: '2026-11-01' } });
   fireEvent.click(screen.getByRole('button', { name: 'Consultar' }));

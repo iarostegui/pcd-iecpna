@@ -139,7 +139,7 @@ try {
     $payload = h24(['tipo_documento' => 'DNI', 'numero_documento' => $dni,
         'nombres' => 'PERSONA PRUEBA CI', 'fecha_nacimiento' => '2024-02-29',
         'conyuge' => ['tipo_documento' => 'DNI', 'numero_documento' => '00000001'],
-        'fecha_papel' => '2026-11-02']);
+        'fecha_papel' => '2026-11-02', 'numero_ficha' => 'F-' . $dni]);
     $key = pcdKey();
     $first = $lim->send('POST', '/personas', $payload, $key);
     if (isset($first['body']['ficha_id'])) $clean['fichas'][] = (int) $first['body']['ficha_id'];
@@ -158,6 +158,18 @@ try {
     checkI02('I02-HTTP-06', $second['code'] === 201
         && ($second['body']['persona_reutilizada'] ?? false) === true
         && $second['body']['persona_id'] === $first['body']['persona_id'], 'reutilización entre presbiterios');
+    $lookup = $lim->send('POST', '/personas/busqueda', [
+        'tipo_documento' => 'DNI', 'numero_documento' => $dni, 'nombre' => 'prueba CI',
+        'numero_ficha' => 'F-' . $dni, 'sede_id' => (int) $sedeA['body']['id'],
+    ]);
+    checkI02('I04-BUSQUEDA', $lookup['code'] === 200 && ($lookup['body']['total'] ?? null) === 1
+        && array_column($lookup['body']['items'] ?? [], 'ficha_id') === [$first['body']['ficha_id']],
+        'buscar por documento, nombre, ficha impresa y sede');
+    $literal = $lim->send('POST', '/personas/busqueda', ['nombre' => 'PRUEBA%CI']);
+    checkI02('I04-BUSQUEDA-LITERAL', $literal['code'] === 200 && ($literal['body']['total'] ?? null) === 0,
+        'porcentaje literal');
+    $noType = $lim->send('POST', '/personas/busqueda', ['numero_documento' => $dni]);
+    checkI02('I04-BUSQUEDA-422', $noType['code'] === 422, 'documento requiere tipo');
     $all = $lim->send('GET', '/personas');
     $items = array_column($all['body']['items'] ?? [], 'ficha_id');
     checkI02('CA-97', $all['code'] === 200 && in_array($first['body']['ficha_id'], $items, true)
@@ -208,6 +220,8 @@ try {
     $anonResult = $anon->send('POST', '/personas', $payload, pcdKey());
     checkI02('I02-HTTP-11', $anonResult['code'] === 401, 'requiere sesión');
     $rep = $reports->login((int) $ids['LIM'], 'REPORTES-NAC', getenv('PCD_REPORTES_PASSWORD') ?: '');
+    $deniedLookup = $reports->send('POST', '/personas/busqueda', ['nombre' => 'PRUEBA']);
+    checkI02('I04-BUSQUEDA-403', $deniedLookup['code'] === 403, 'REPORTES sin búsqueda nominativa');
     checkI02('I02-HTTP-12', $rep['code'] === 200, 'REPORTES autenticado');
     $repSave = $reports->send('POST', '/personas', $payload, pcdKey());
     checkI02('I02-HTTP-13', $repSave['code'] === 403, 'REPORTES solo lectura');
