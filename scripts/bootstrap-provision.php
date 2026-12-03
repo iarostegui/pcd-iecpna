@@ -50,8 +50,9 @@ $rotate = array_key_exists('rotate', $options);
 try {
     $exitCode = match ($mode) {
         'uat' => runUat($dryRun),
+        'cr001-uat' => runUat($dryRun, true),
         'admin-prod' => runAdminProd($dryRun, $rotate),
-        default => throw new BootstrapError(sprintf('Modo no válido: %s (use uat o admin-prod).', $mode), 2),
+        default => throw new BootstrapError(sprintf('Modo no válido: %s (use uat, cr001-uat o admin-prod).', $mode), 2),
     };
 } catch (BootstrapError $error) {
     fwrite(STDERR, 'ERROR: ' . $error->getMessage() . PHP_EOL);
@@ -63,7 +64,7 @@ try {
 
 exit($exitCode);
 
-function runUat(bool $dryRun): int
+function runUat(bool $dryRun, bool $assignSedes = false): int
 {
     $environment = strtolower((string) Env::get('PCD_ENV', 'local'));
 
@@ -81,7 +82,7 @@ function runUat(bool $dryRun): int
         'REPORTES' => requireEnv('PCD_REPORTES_PASSWORD'),
     ];
 
-    if ($dryRun) {
+    if ($dryRun && !$assignSedes) {
         $plan = Plan::build(fixedPresbiterios());
         printPlan($plan);
         fwrite(STDOUT, PHP_EOL . 'DRY-RUN: plan válido; no se conecta a BD ni se escribe nada.' . PHP_EOL);
@@ -101,9 +102,38 @@ function runUat(bool $dryRun): int
         throw new BootstrapError('No hay presbiterios activos. Ejecute 002_catalogos_calidad.sql antes del aprovisionamiento.', 3);
     }
 
-    $plan = Plan::build($presbiterios);
+    if ($assignSedes) {
+        $sedes = $db->fetchAll(
+            "SELECT s.id, s.codigo, p.id AS presbiterio_id, p.codigo AS presbiterio_codigo
+             FROM organizacion s
+             JOIN organizacion p ON p.id = s.padre_id AND p.tipo = 'PRESBITERIO' AND p.activo = 1
+             JOIN ubigeo u ON u.codigo = s.ubigeo_codigo
+             WHERE s.tipo = 'SEDE' AND s.activo = 1
+             ORDER BY s.codigo",
+        );
+        $counts = array_count_values(array_column($sedes, 'presbiterio_codigo'));
+        ksort($counts);
+        if ($counts !== ['LAL' => 14, 'LIM' => 17, 'NAC' => 5]
+            || count($presbiterios) !== 3
+            || (int) $db->pdo()->query("SELECT COUNT(*) FROM organizacion WHERE tipo = 'SEDE' AND activo = 1")->fetchColumn() !== 36
+        ) {
+            throw new BootstrapError('El catálogo activo no cumple la distribución inicial CR-001.', 3);
+        }
+        $plan = Plan::buildForSedes($sedes);
+        $existing = $db->fetchAll('SELECT codigo FROM usuario WHERE activo = 1');
+        if (array_diff(array_column($existing, 'codigo'), array_column($plan, 'codigo')) !== []) {
+            throw new BootstrapError('Existen cuentas activas ajenas al plan inicial CR-001.', 3);
+        }
+        if ($dryRun) {
+            printPlan($plan);
+            return 0;
+        }
+    } else {
+        $plan = Plan::build($presbiterios);
+    }
+
     $provisioner = new Provisioner($db->pdo());
-    $summary = $provisioner->run($plan, $passwords);
+    $summary = $provisioner->run($plan, $passwords, $assignSedes);
 
     printPlan($plan);
     fwrite(STDOUT, sprintf(
@@ -262,6 +292,7 @@ Uso: php scripts/bootstrap-provision.php [opciones]
 
 Opciones:
   --mode=uat          Cuentas UAT: ADMIN, REPORTES y 6 DIGITADORES por presbiterio.
+  --mode=cr001-uat    Cuentas UAT según las 36 sedes de CR-001 (requiere 002 y seed 003).
   --mode=admin-prod   Solo el primer ADMIN productivo (exige PCD_ENV=production).
   --dry-run           Muestra el plan sin conectar a BD ni escribir.
   --rotate            Con admin-prod: rota la clave del ADMIN y revoca sesiones.

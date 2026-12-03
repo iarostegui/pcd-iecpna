@@ -9,6 +9,7 @@ use Pcd\Controller\AuthController;
 use Pcd\Controller\CatalogoController;
 use Pcd\Controller\ContextoController;
 use Pcd\Controller\HealthController;
+use Pcd\Controller\GrupoController;
 use Pcd\Controller\OrganizacionController;
 use Pcd\Controller\PersonaController;
 use Pcd\Controller\PlaceholderController;
@@ -129,7 +130,11 @@ final class App
         $router->add('POST', '/personas/{id}/fichas', [PersonaController::class, 'append']);
         $router->add('GET', '/fichas/{id}', [PersonaController::class, 'ficha']);
 
-        // I03–I06 permanecen fuera de alcance; I04 implementará los PATCH.
+        $router->add('POST', '/grupos/lider-busqueda', [GrupoController::class, 'identifyLeader']);
+        $router->add('GET', '/grupos/coincidencias', [GrupoController::class, 'existingGroups']);
+        $router->add('POST', '/personas/{id}/grupos', [GrupoController::class, 'create']);
+
+        // I04 implementará edición por PATCH.
         $router->add('GET', '/catalogos', [CatalogoController::class, 'catalogos']);
         $router->add('GET', '/ubigeos', [CatalogoController::class, 'ubigeos']);
 

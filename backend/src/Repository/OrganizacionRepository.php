@@ -79,7 +79,7 @@ final class OrganizacionRepository
     }
 
     /** @return array{id:int, presbiterio_id:int, nombre_oficial:string, ubicacion_referencia:?string, nombre_norm:string} */
-    public function createSede(int $presbiterioId, string $nombre, ?string $referencia): array
+    public function createSede(int $presbiterioId, string $nombre, ?string $referencia, ?string $ubigeo = null): array
     {
         $nombreNorm = TextNormalizer::normalize($nombre);
 
@@ -89,7 +89,13 @@ final class OrganizacionRepository
         );
         $statement->execute([$presbiterioId, $nombre, $nombreNorm, $referencia]);
 
-        $sede = $this->findActiveSede((int) $this->pdo->lastInsertId());
+        $id = (int) $this->pdo->lastInsertId();
+        if ($ubigeo !== null) {
+            $update = $this->pdo->prepare('UPDATE organizacion SET codigo = ?, ubigeo_codigo = ? WHERE id = ?');
+            $update->execute(['PCD-N' . $id, $ubigeo, $id]);
+        }
+
+        $sede = $this->findActiveSede($id);
 
         if ($sede === null) {
             throw new PDOException('La sede recién creada no pudo recuperarse.');

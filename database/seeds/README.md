@@ -13,3 +13,7 @@
 **No sobrescribir** decisiones ADMIN: utiliza `INSERT IGNORE` para no restablecer `catalogo.config_json.es_critico` al re-ejecutar semillas. Los códigos ubigeo siguen pendientes DP-06 y no se inventan. Ninguna contraseña se versiona.
 
 **V4:** [002_catalogos_calidad.sql](002_catalogos_calidad.sql) carga dominios pequeños + criticidad a la tabla **catalogo**. No existen `catalogo_valor` ni `campo_critico` como tablas; UBIGEO oficial se incorpora en I02 desde fuente INEI. No incluir usuarios reales ni credenciales en semillas.
+
+## CR-001 — Instalación inicial de organización
+
+[003_cr001_organizacion.sql](003_cr001_organizacion.sql) instala LIM, LAL, NAC y las 36 sedes con su código UBIGEO confirmado. Requiere el esquema 001, la expansión 002 y los códigos geográficos importados. Para una instalación nueva, separar del seed 002 su bloque inicial de organización histórica y ejecutar solo los catálogos de calidad. El instalador CR-001 rechaza una organización anterior o divergente y admite reejecución sobre sus propios registros. Se requiere validar esa carga en MySQL antes de usarla y completar el nuevo aprovisionamiento por sede. Aplicar en una base histórica requiere un procedimiento específico.

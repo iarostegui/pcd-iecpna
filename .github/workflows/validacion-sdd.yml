@@ -140,6 +140,28 @@ jobs:
           test "$(mysql -h127.0.0.1 -uroot -proot pcd_test -N -e "SELECT COUNT(*) FROM ubigeo WHERE tipo='DISTRITO'")" = "1893"
           test "$(mysql -h127.0.0.1 -uroot -proot pcd_test -N -e "SELECT COUNT(*) FROM ubigeo d LEFT JOIN ubigeo p ON d.padre_codigo = p.codigo WHERE d.padre_codigo IS NOT NULL AND p.codigo IS NULL")" = "0"
 
+      - name: Validar expansión y catálogo CR-001 en MySQL 8 aislado
+        run: |
+          set -euo pipefail
+          mysql -h127.0.0.1 -uroot -proot -e 'CREATE DATABASE pcd_cr001_test'
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/001_initial.sql
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/002_cr001_expand.sql
+          mysql -h127.0.0.1 -uroot -proot -e 'INSERT INTO pcd_cr001_test.ubigeo SELECT * FROM pcd_test.ubigeo ORDER BY CHAR_LENGTH(codigo), codigo'
+          for intento in 1 2; do
+            mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/seeds/003_cr001_organizacion.sql
+          done
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test -N -e "SELECT CONCAT(p.codigo, ':', COUNT(s.id)) FROM organizacion p JOIN organizacion s ON s.padre_id = p.id JOIN ubigeo u ON u.codigo = s.ubigeo_codigo WHERE p.tipo = 'PRESBITERIO' AND s.tipo = 'SEDE' GROUP BY p.codigo ORDER BY p.codigo" > /tmp/cr001-catalogo.txt
+          printf '%s\n' LAL:14 LIM:17 NAC:5 | diff - /tmp/cr001-catalogo.txt
+          for intento in 1 2; do
+            PCD_DB_NAME=pcd_cr001_test php scripts/bootstrap-provision.php --mode=cr001-uat > /tmp/cr001-aprovisionamiento.txt
+          done
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test -N -e "SELECT CONCAT(perfil, ':', COUNT(*)) FROM usuario GROUP BY perfil ORDER BY CAST(perfil AS CHAR)" > /tmp/cr001-cuentas.txt
+          printf '%s\n' ADMIN:1 DIGITADOR:180 REPORTES:1 | diff - /tmp/cr001-cuentas.txt
+          test "$(mysql -h127.0.0.1 -uroot -proot pcd_cr001_test -N -e "SELECT COUNT(*) FROM (SELECT sede_id FROM usuario WHERE perfil = 'DIGITADOR' AND sede_id IS NOT NULL GROUP BY sede_id HAVING COUNT(*) = 5) AS asignadas")" = 36
+
+      - name: Validar sesión fija y alta ADMIN CR-001
+        run: PCD_DB_NAME=pcd_cr001_test PCD_CR001_ENABLED=true php tests/api/cr001.php
+
       - name: Runner HTTP P01 (23 verificaciones)
         run: php tests/api/run.php --base-url=http://127.0.0.1:8081/api/v1
 

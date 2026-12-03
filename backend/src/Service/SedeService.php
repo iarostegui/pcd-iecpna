@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace Pcd\Service;
 
+use Pcd\Config\Env;
 use Pcd\Http\HttpException;
+use Pcd\Provisioning\Plan;
+use Pcd\Repository\AuditoriaRepository;
+use Pcd\Security\PasswordHasher;
+use Pcd\Support\Ip;
+use Throwable;
 use Pcd\Repository\IdempotenciaRepository;
 use Pcd\Repository\OrganizacionRepository;
 use Pcd\Support\Json;
@@ -59,10 +65,11 @@ final class SedeService
      * @param array<string, mixed> $payload
      * @return array{status:int, body:array<string, mixed>}
      */
-    public function create(SessionContext $context, array $payload, ?string $idempotencyKey): array
+    public function create(SessionContext $context, array $payload, ?string $idempotencyKey, string $requestId): array
     {
-        if ($context->perfil === 'REPORTES') {
-            throw new HttpException(403, 'forbidden', 'El perfil REPORTES es de solo lectura.');
+        $cr001 = Env::bool('PCD_CR001_ENABLED', false);
+        if ($context->perfil === 'REPORTES' || ($cr001 && $context->perfil !== 'ADMIN')) {
+            throw new HttpException(403, 'forbidden', 'El perfil no puede crear sedes.');
         }
 
         if ($idempotencyKey === null || trim($idempotencyKey) === '') {
@@ -77,7 +84,19 @@ final class SedeService
 
         $nombre = Validation::requiredString($payload, 'nombre_oficial', 2, 200);
         $referencia = Validation::optionalString($payload, 'ubicacion_referencia', 300);
-        $payloadHash = Json::hashPayload(['nombre_oficial' => $nombre, 'ubicacion_referencia' => $referencia]);
+        $ubigeo = null;
+        $hashInput = ['nombre_oficial' => $nombre, 'ubicacion_referencia' => $referencia];
+        if ($cr001) {
+            $ubigeo = Validation::requiredString($payload, 'ubigeo_codigo', 2, 6);
+            $query = $this->pdo->prepare('SELECT codigo FROM ubigeo WHERE codigo = ?');
+            $query->execute([$ubigeo]);
+            if (!preg_match('/^(?:[0-9]{2}|[0-9]{4}|[0-9]{6})$/D', $ubigeo) || $query->fetchColumn() === false) {
+                throw Validation::invalid('ubigeo_codigo', 'Seleccione un código UBIGEO válido.');
+            }
+            $hashInput['ubigeo_codigo'] = $ubigeo;
+            $hashInput['presbiterio_id'] = $context->presbiterioId;
+        }
+        $payloadHash = Json::hashPayload($hashInput);
 
         $existingIdempotency = $this->idempotencia->find($context->usuarioId, $idempotencyKey);
 
@@ -96,6 +115,11 @@ final class SedeService
 
         foreach ($sedes as $sede) {
             if ($sede['nombre_norm'] === $normalized) {
+                $replayed = $this->idempotencia->find($context->usuarioId, $idempotencyKey);
+                if ($replayed !== null) {
+                    return $this->replay($replayed, $payloadHash);
+                }
+
                 throw new HttpException(
                     409,
                     'sede_duplicada',
@@ -111,8 +135,12 @@ final class SedeService
 
         try {
             $this->pdo->beginTransaction();
-            $sede = $this->organizacion->createSede($context->presbiterioId, $nombre, $referencia);
+            $sede = $this->organizacion->createSede($context->presbiterioId, $nombre, $referencia, $ubigeo);
             $body = self::publicSede($sede);
+            if ($ubigeo !== null) {
+                $body['ubigeo_codigo'] = $ubigeo;
+                $body['digitadores'] = $this->provisionDigitadores($context, $body['id'], $requestId);
+            }
 
             if ($warnings !== []) {
                 $body['advertencia'] = 'Existen sedes con nombres parecidos: ' . implode('; ', $warnings) . '. Verifique que no sea la misma.';
@@ -128,7 +156,7 @@ final class SedeService
             $this->pdo->commit();
 
             return ['status' => 201, 'body' => $body];
-        } catch (PDOException $exception) {
+        } catch (Throwable $exception) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
@@ -139,7 +167,7 @@ final class SedeService
                 return $this->replay($replayed, $payloadHash);
             }
 
-            if ($exception->getCode() === '23000') {
+            if ($exception instanceof PDOException && $exception->getCode() === '23000') {
                 throw new HttpException(
                     409,
                     'sede_duplicada',
@@ -149,6 +177,31 @@ final class SedeService
 
             throw $exception;
         }
+    }
+
+    /** @return list<string> */
+    private function provisionDigitadores(SessionContext $context, int $sedeId, string $requestId): array
+    {
+        $insert = $this->pdo->prepare(
+            "INSERT INTO usuario (codigo, nombre_display, perfil, presbiterio_id, sede_id, password_hash, activo)
+             VALUES (?, ?, 'DIGITADOR', ?, ?, ?, 0)",
+        );
+        $codes = [];
+        for ($slot = 1; $slot <= Plan::DIGITADORES_POR_SEDE; $slot++) {
+            $code = sprintf('PCD-N%d-DIG-%02d', $sedeId, $slot);
+            $insert->execute([
+                $code, $code, $context->presbiterioId, $sedeId,
+                PasswordHasher::hash(bin2hex(random_bytes(32))),
+            ]);
+            $codes[] = $code;
+        }
+        (new AuditoriaRepository($this->pdo))->record(
+            $requestId, $context->sesionId, $context->usuarioId, $context->usuarioCodigo, $context->perfil,
+            'SEDE_CREADA', 'SEDE', $sedeId, Ip::fromGlobals(), null,
+            ['presbiterio_id' => $context->presbiterioId, 'cantidad_digitadores' => count($codes)],
+        );
+
+        return $codes;
     }
 
     /** @param array<string, mixed> $sede

@@ -1,4 +1,5 @@
 import PersonaCapture from './PersonaCapture';
+import GroupCapture from './GroupCapture';
 import type { AuthMe, GeoEstado } from '../api/types';
 
 interface Props {
@@ -37,7 +38,7 @@ export default function Workspace({ auth, gpsState, notice, onOpenContext, onLog
           </p>
         </div>
         <div className="row">
-          {auth.perfil !== 'REPORTES' && (
+          {(auth.perfil === 'ADMIN' || (auth.perfil === 'DIGITADOR' && !auth.cr001_activo)) && (
             <button className="btn soft" type="button" onClick={onOpenContext}>
               Cambiar sede
             </button>
@@ -97,7 +98,10 @@ export default function Workspace({ auth, gpsState, notice, onOpenContext, onLog
           por duración absoluta; cualquier respuesta 401 devuelve al login.
         </p>
       </section>
-      {auth.perfil !== 'REPORTES' && auth.sede_id !== null && <PersonaCapture auth={auth} />}
+      {auth.perfil !== 'REPORTES' && auth.sede_id !== null && <>
+        <PersonaCapture auth={auth} />
+        <GroupCapture key={auth.sede_id} />
+      </>}
     </main>
   );
 }

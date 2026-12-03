@@ -36,6 +36,7 @@ final class SessionContext
             'perfil' => $this->perfil,
             'presbiterio_id' => $this->presbiterioId,
             'sede_id' => $this->sedeId,
+            'cr001_activo' => Env::bool('PCD_CR001_ENABLED', false),
             'csrf_token' => $csrfToken,
             'vence_inactividad_en' => gmdate('Y-m-d\TH:i:s\Z', Clock::timestamp($this->lastSeen) + $idleSeconds),
             'vence_absoluta_en' => gmdate('Y-m-d\TH:i:s\Z', Clock::timestamp($this->fechaIngreso) + $absoluteSeconds),

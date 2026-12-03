@@ -27,16 +27,20 @@ final class Provisioner
      * @param array<string, string> $passwords
      * @return array{created:int, existing:int, conflicts:list<array{codigo:string, conflicts:list<array{campo:string, esperado:string|null, actual:string|null}>}>, total:int}
      */
-    public function run(array $users, array $passwords): array
+    public function run(array $users, array $passwords, bool $assignSedes = false): array
     {
         PasswordHasher::assertAvailable();
 
         $select = $this->pdo->prepare(
-            'SELECT id, nombre_display, perfil, presbiterio_id, activo FROM usuario WHERE codigo = ?',
+            'SELECT id, nombre_display, perfil, presbiterio_id, activo'
+                . ($assignSedes ? ', sede_id' : '') . ' FROM usuario WHERE codigo = ?',
         );
         $insert = $this->pdo->prepare(
-            'INSERT INTO usuario (codigo, nombre_display, perfil, presbiterio_id, password_hash, activo, auth_version)
-             VALUES (?, ?, ?, ?, ?, 1, 1)',
+            $assignSedes
+                ? 'INSERT INTO usuario (codigo, nombre_display, perfil, presbiterio_id, password_hash, activo, auth_version, sede_id)
+                   VALUES (?, ?, ?, ?, ?, 1, 1, ?)'
+                : 'INSERT INTO usuario (codigo, nombre_display, perfil, presbiterio_id, password_hash, activo, auth_version)
+                   VALUES (?, ?, ?, ?, ?, 1, 1)',
         );
 
         $created = 0;
@@ -62,16 +66,23 @@ final class Provisioner
                 }
 
                 $password = Plan::passwordFor($user, $passwords);
-                $insert->execute([
+                $values = [
                     $user['codigo'],
                     $user['nombre_display'],
                     $user['perfil'],
                     $user['presbiterio_id'],
                     PasswordHasher::hash($password),
-                ]);
+                ];
+                if ($assignSedes) {
+                    $values[] = $user['sede_id'] ?? null;
+                }
+                $insert->execute($values);
                 $created++;
             }
 
+            if ($assignSedes && $conflicts !== []) {
+                throw new RuntimeException('La asignación existente de cuentas difiere del plan CR-001.');
+            }
             $this->pdo->commit();
         } catch (Throwable $exception) {
             if ($this->pdo->inTransaction()) {
@@ -101,7 +112,12 @@ final class Provisioner
     {
         $conflicts = [];
 
-        foreach (['perfil', 'presbiterio_id'] as $field) {
+        $fields = ['perfil', 'presbiterio_id'];
+        if (array_key_exists('sede_id', $existing)) {
+            $fields[] = 'sede_id';
+        }
+
+        foreach ($fields as $field) {
             $expectedValue = $expected[$field] ?? null;
             $actualValue = $existing[$field] ?? null;
 
