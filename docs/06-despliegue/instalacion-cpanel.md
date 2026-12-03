@@ -29,3 +29,17 @@ El prototipo en `prototypes/` no autentica realmente y no debe usarse para ficha
 El `database/migrations/001_initial.sql` **fue reemplazado por un esquema nuevo de 11 tablas** para instalaciones desde cero. Si ya hay alguna BD con tablas anteriores **no aplicar 001 encima**, realizar respaldo, diagnóstico y migración de datos independiente. Primero ejecutar SQL y [seed](../../database/seeds/002_catalogos_calidad.sql) en base de **pruebas**; verificar `organizacion`, `catalogo`, `ubigeo`, `sesion`, FKs y CHECK; verificar su compatibilidad con versión real cPanel.
 
 Consulta de Persona/GC de alcance total solo dentro de funcionalidad autorizada, filtros opcionales Presbiterio/Sede; backend prohíbe modificar fichas ajenas. Carga de UBIGEO es entrada I02. [Checklist GO de producción](checklist-produccion.md) condiciona H-40, restore y seguridad.
+
+## Instalación nueva de CR-001 para UAT
+
+Usar un subdominio y una base de datos aislados, sin fichas reales. El ZIP de Actions incluye el frontend compilado, el backend y sus dependencias. Descomprimir fuera del webroot, verificar con `sha256sum -c SHA256SUMS.txt` y preparar `backend/.env` a partir de la plantilla protegida. Configurar las conexiones y credenciales de pruebas por el canal autorizado, conservando `PCD_ENV=uat`. Para un clon de una base existente se requiere un inventario y un procedimiento de conciliación específico.
+
+Desde la raíz del paquete, con la base nueva seleccionada en el cliente MySQL, aplicar en este orden.
+
+1. Ejecutar `database/001_initial.sql`, `database/002_cr001_expand.sql` y `database/002_calidad_sin_organizacion.sql`.
+2. Cargar la referencia geográfica con `php scripts/i02/importar-ubigeo.php --file=database/ubigeo-referencia-usuario.csv --sha256=8a3abc99898d2927d926536e4f31120b324e08e571111414846c6d2508cb650b --fuente-tipo=usuario --referencia=H-UBIGEO-2026-11-04 --apply`.
+3. Ejecutar `database/003_cr001_organizacion.sql`. Ejecutar `php scripts/bootstrap-provision.php --mode=cr001-uat` y verificar 36 sedes y 182 cuentas iniciales.
+4. Configurar `PCD_CR001_ENABLED=true` y exponer solo `public-frontend/` y el punto de entrada del API. Proteger el archivo de configuración y mantener código, scripts, SQL y dependencias fuera del directorio público.
+5. Verificar login por perfil, sede fija, captura, rechazo de cambio de contexto de DIGITADOR y creación de sede por ADMIN. Conservar evidencia de aceptación en el PR. Las cuentas de nuevas sedes quedan inactivas hasta el procedimiento de asignación de credenciales.
+
+Para retirar una UAT nueva, desactivar su acceso y conservar el respaldo y los registros de aceptación antes de retirar los artefactos. La restauración de una base preexistente requiere su respaldo verificado.
