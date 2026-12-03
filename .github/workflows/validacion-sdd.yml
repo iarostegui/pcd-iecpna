@@ -316,6 +316,15 @@ jobs:
             test "$(db "SELECT COUNT(*) FROM usuario")" = 182
             test "$(db "SELECT COUNT(*) FROM (SELECT sede_id FROM usuario WHERE sede_id IS NOT NULL GROUP BY sede_id HAVING COUNT(*) = 5) AS sedes")" = 36
           '
+      - name: Validar login con sede fija en el puerto local
+        run: |
+          set -euo pipefail
+          origin=http://127.0.0.1:8080
+          presbiterio=$(curl -fsS "$origin/api/v1/presbiterios" | jq -er '.[] | select(.codigo == "LIM") | .id')
+          password=$(sed -n 's/^PCD_UAT_DIGITADOR_PASSWORD=//p' .env.local)
+          jq -cn --argjson p "$presbiterio" --arg pw "$password"             '{presbiterio_id: $p, usuario: "LIM-S001-DIG-01", password: $pw}' |
+            curl -fsS -H 'Content-Type: application/json' -d @- "$origin/api/v1/auth/login" |
+            jq -e '.cr001_activo and .perfil == "DIGITADOR" and .sede_nombre == "LURIN"' >/dev/null
       - name: Verificar respaldo y restauración sintéticos
         run: bash scripts/local/verificar-respaldo.sh
       - name: Estado de los contenedores
