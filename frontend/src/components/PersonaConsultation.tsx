@@ -43,7 +43,10 @@ export default function PersonaConsultation() {
     setDetail(null);
     setNotice(null);
     try {
-      setPage(await api.get<Page>(`/personas?${params}`));
+      const hasSearch = ['tipo_documento', 'numero_documento', 'nombre', 'numero_ficha'].some((key) => params.has(key));
+      setPage(hasSearch
+        ? await api.post<Page>('/personas/busqueda', Object.fromEntries(params))
+        : await api.get<Page>(`/personas?${params}`));
       setFilters(query);
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : 'No se pudo consultar las fichas.');
@@ -56,7 +59,7 @@ export default function PersonaConsultation() {
     event.preventDefault();
     const query = new URLSearchParams();
     new FormData(event.currentTarget).forEach((value, key) => {
-      if (typeof value === 'string' && value !== '') query.set(key, value);
+      if (typeof value === 'string' && value.trim() !== '') query.set(key, value);
     });
     void load(1, query.toString());
   }
@@ -103,6 +106,17 @@ export default function PersonaConsultation() {
         <fieldset disabled={busy}>
           <legend>Filtros opcionales</legend>
           <div className="row wrap">
+            <label className="field">Tipo de documento
+              <select name="tipo_documento">
+                <option value="">Seleccione un tipo</option>
+                <option value="DNI">DNI</option>
+                <option value="CE">Carné de extranjería</option>
+                <option value="OTRO">Otro</option>
+              </select>
+            </label>
+            <label className="field">Número de documento<input name="numero_documento" maxLength={60} /></label>
+            <label className="field">Nombre o apellidos<input name="nombre" maxLength={300} /></label>
+            <label className="field">Número de ficha impresa<input name="numero_ficha" maxLength={50} /></label>
             <label className="field">ID de presbiterio<input name="presbiterio_id" type="number" min="1" /></label>
             <label className="field">ID de sede<input name="sede_id" type="number" min="1" /></label>
             <label className="field">ID de digitador<input name="digitador_id" type="number" min="1" /></label>

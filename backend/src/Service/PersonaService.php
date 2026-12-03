@@ -223,7 +223,7 @@ final class PersonaService
     }
 
     /** @return array<string,mixed> */
-    public function list(SessionContext $context, array $query): array
+    public function list(SessionContext $context, array $query, array $search = []): array
     {
         $page = isset($query['pagina']) ? Validation::requiredInt($query, 'pagina') : 1;
         $size = isset($query['tamano']) ? Validation::requiredInt($query, 'tamano') : 25;
@@ -259,15 +259,33 @@ final class PersonaService
             $where .= ' AND f.created_at <= ?';
             $params[] = $hasta->format('Y-m-d') . ' 23:59:59.999999';
         }
-        $count = $this->pdo->prepare("SELECT COUNT(*) FROM ficha f WHERE $where");
+        $documentType = Validation::optionalString($search, 'tipo_documento', 4);
+        $document = Validation::optionalString($search, 'numero_documento', 60);
+        if ($documentType !== null || $document !== null) {
+            $params[] = Validation::requiredEnum($search, 'tipo_documento', ['DNI', 'CE', 'OTRO']);
+            $number = Validation::requiredString($search, 'numero_documento', 1, 60);
+            $params[] = mb_strtoupper(preg_replace('/\s+/u', '', $number) ?? $number, 'UTF-8');
+            $where .= ' AND p.tipo_documento = ? AND BINARY p.numero_documento_norm = BINARY ?';
+        }
+        $name = Validation::optionalString($search, 'nombre', 300);
+        if ($name !== null) {
+            $where .= " AND CONCAT_WS(' ', p.nombres, p.apellido_paterno, p.apellido_materno) LIKE ? ESCAPE '!'";
+            $params[] = '%' . strtr($name, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+        }
+        $paperNumber = Validation::optionalString($search, 'numero_ficha', 50);
+        if ($paperNumber !== null) {
+            $where .= ' AND f.numero_ficha = ?';
+            $params[] = $paperNumber;
+        }
+        $from = 'FROM ficha f JOIN persona p ON p.id = f.persona_id';
+        $count = $this->pdo->prepare("SELECT COUNT(*) $from WHERE $where");
         $count->execute($params);
         $total = (int) $count->fetchColumn();
         $offset = ($page - 1) * $size;
         $sql = "SELECT p.id, p.tipo_documento, p.numero_documento,
             p.nombres, p.apellido_paterno, p.apellido_materno, f.id AS ficha_id,
             f.presbiterio_id, f.sede_id, f.created_by, f.created_at
-            FROM ficha f JOIN persona p ON p.id = f.persona_id
-            WHERE $where ORDER BY f.id DESC LIMIT $size OFFSET $offset";
+            $from WHERE $where ORDER BY f.id DESC LIMIT $size OFFSET $offset";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
         return ['pagina' => $page, 'tamano' => $size, 'total' => $total,

@@ -67,6 +67,15 @@ final class PersonaController
         Response::json($request, 200, $service->updateFicha($context, $id, $request->json(), $request->requestId));
     }
 
+    public static function search(Request $request): void
+    {
+        $context = AuthMiddleware::requireOperationalSession();
+        AuthMiddleware::requireCsrf($request);
+        $filters = $request->json();
+        $result = (new PersonaService(Db::fromEnv()->pdo()))->list($context, $filters, $filters);
+        Response::json($request, 200, $result);
+    }
+
     public static function list(Request $request): void
     {
         $context = AuthMiddleware::requireOperationalSession();
