@@ -205,6 +205,10 @@ jobs:
         working-directory: frontend
         run: npm ci --no-audit --no-fund
 
+      - name: Auditar dependencias frontend
+        working-directory: frontend
+        run: npm audit --audit-level=high
+
       - name: Pruebas UX automatizadas (Vitest/Testing Library)
         working-directory: frontend
         run: npm test
