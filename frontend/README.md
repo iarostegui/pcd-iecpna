@@ -2,9 +2,9 @@
 
 [↑ Índice principal](../README.md)
 
-**Estado:** I01 implementado en desarrollo/CI. Login con presbiterio y código tecleado, selección/alta de sede,
-contexto ADMIN, cierre de sesión, expiración y GPS opcional de una captura por sesión. **I02–I05
-(captura, consulta, reportes, administración) no están implementados.**
+**Estado:** el frontend de la rama de validación incluye autenticación y contexto, captura Persona y Líder GC, consulta y corrección de observaciones de ficha Persona y un informe de avance por sede. La administración de cuentas, calidad y la corrección completa de los registros siguen en desarrollo.
+
+Para compilar y ejecutar pruebas en una instalación nativa, usa una versión compatible de Node, como 22.22.2 o posterior dentro de la rama 22. Docker Compose ya incluye Node en la etapa de compilación.
 
 ## Comandos
 ```bash

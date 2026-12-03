@@ -19,17 +19,35 @@ db mysql -Nse "SELECT CONCAT('CREATE DATABASE ${restore_name} CHARACTER SET ',
     WHERE SCHEMA_NAME = 'pcd_local'" | db mysql
 db mysql "$restore_name" < "$backup/pcd_local.sql"
 
-# Comparar definiciones y filas contra la copia, omitiendo metadatos del cliente.
-project_dump() {
-    awk '/^CREATE TABLE / { ddl=1 }
-         ddl || /^INSERT INTO / { print }
-         /^\) ENGINE=/ { ddl=0 }'
+# Comparar las filas del volcado sin los encabezados y opciones volátiles de MySQL.
+dump_rows() {
+    LC_ALL=C awk '/^INSERT INTO /' | LC_ALL=C sort
 }
 
-if ! db mysqldump "${options[@]}" "$restore_name" | project_dump | cmp -s <(project_dump < "$backup/pcd_local.sql") -; then
-    printf '%s\n' 'La restauración difiere en las filas o en el esquema.' >&2
+if ! db mysqldump "${options[@]}" "$restore_name" | dump_rows | cmp -s <(dump_rows < "$backup/pcd_local.sql") -; then
+    printf '%s\n' 'Las filas restauradas difieren del respaldo.' >&2
     exit 1
 fi
+
+schema_signature() {
+    db mysql -NB -e "
+        SELECT TABLE_NAME, ORDINAL_POSITION, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE,
+               COLUMN_DEFAULT, COLLATION_NAME, GENERATION_EXPRESSION
+          FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = '$1'
+         ORDER BY TABLE_NAME, ORDINAL_POSITION;
+        SELECT TABLE_NAME, CONSTRAINT_NAME, CONSTRAINT_TYPE
+          FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = '$1'
+         ORDER BY TABLE_NAME, CONSTRAINT_NAME;
+    "
+}
+
+schema_signature pcd_local > "$backup/origen-schema.txt"
+schema_signature "$restore_name" > "$backup/restaurado-schema.txt"
+if ! cmp -s "$backup/origen-schema.txt" "$backup/restaurado-schema.txt"; then
+    printf '%s\n' 'Las columnas o restricciones restauradas difieren del esquema original.' >&2
+    exit 1
+fi
+
 (
     cd "$backup"
     sha256sum pcd_local.sql > SHA256SUMS.txt
