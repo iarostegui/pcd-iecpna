@@ -43,3 +43,17 @@ Desde la raíz del paquete, con la base nueva seleccionada en el cliente MySQL, 
 5. Verificar login por perfil, sede fija, captura, rechazo de cambio de contexto de DIGITADOR y creación de sede por ADMIN. Conservar evidencia de aceptación en el PR. Las cuentas de nuevas sedes quedan inactivas hasta el procedimiento de asignación de credenciales.
 
 Para retirar una UAT nueva, desactivar su acceso y conservar el respaldo y los registros de aceptación antes de retirar los artefactos. La restauración de una base preexistente requiere su respaldo verificado.
+
+## Inventario previo para una base con fichas
+
+Realizar el diagnóstico sobre una copia protegida de la base. Registrar únicamente metadatos técnicos y totales. Resguardar la relación institucional entre códigos históricos y definitivos fuera del repositorio.
+
+```sql
+SELECT tipo, activo, COUNT(*) AS total FROM organizacion GROUP BY tipo, activo;
+SELECT perfil, activo, COUNT(*) AS total FROM usuario GROUP BY perfil, activo;
+SELECT presbiterio_id, sede_id, tipo_ficha, COUNT(*) AS total
+  FROM ficha GROUP BY presbiterio_id, sede_id, tipo_ficha;
+SELECT ficha_tipo, COUNT(*) AS total FROM grupo_crecer GROUP BY ficha_tipo;
+```
+
+Antes del corte, verificar que cada sede histórica tenga correspondencia única o una decisión de conservación como inactiva, que los IDs y autores de las fichas se mantengan y que los permisos anteriores queden revocados al cambiar de asignación. Revisar las sedes con fichas antes de moverlas de presbiterio, porque la FK de la ficha referencia ambos identificadores. La validación de una instalación nueva cubre otro escenario. La aprobación del inventario y una restauración de prueba son condiciones para decidir el procedimiento de transición.
