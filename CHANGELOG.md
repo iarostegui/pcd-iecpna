@@ -1,5 +1,10 @@
 # Changelog documental y técnico — PCD
 
+## 2026-12-04 — Ajustes de registro tras prueba móvil
+- La captura de Persona verifica el DNI base. En la sede activa permite abrir una ficha existente o continuar con una nueva Persona. Fuera de la sede solo indica que existe coincidencia.
+- La nueva captura asigna y conserva el DNI base o su siguiente sufijo correlativo en la transacción. La consulta agrupa por los primeros ocho dígitos. El contrato previo de reutilización permanece disponible para integraciones existentes.
+- Formularios: indicadores obligatorios visibles, avisos de validación, departamento inicial por presbiterio y retiro de campos de papel o fuera del flujo. Los errores HTTP se registran con código y referencia de solicitud.
+
 ## 2026-12-04 — Sesión de origen de la ficha
 - ALC-10 y OpenSpec de auditoría. Al guardar una ficha Persona o Grupo Crecer, el backend registra en la misma transacción la sesión autenticada de origen. Las correcciones conservan el vínculo.
 - La migración 003 amplía el esquema de forma aditiva y conserva las fichas históricas sin atribuirles una sesión.

@@ -99,14 +99,15 @@ export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message
       <h2>Ficha de Líder de Grupo Crecer</h2>
       {error && <p className="notice warn" role="alert">{error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
-      <form className="stack" onSubmit={(event) => void lookup(event)}>
+      <form className="stack" onSubmit={(event) => void lookup(event)}
+        onInvalid={() => setError('Completa los campos obligatorios marcados con *.')} >
         <h3>1. Datos del líder</h3>
         <label className="field">Tipo de documento
           <select value={tipo} disabled={busy} onChange={(event) => { setTipo(event.target.value); setLeader(null); }}>
             <option value="DNI">DNI</option><option value="CE">C.E.</option><option value="OTRO">Otro</option>
           </select>
         </label>
-        <label className="field">Número de documento del líder
+        <label className="field">Número de documento del líder<span className="required-mark" aria-hidden="true" />
           <input required value={numero} disabled={busy} maxLength={60}
             onChange={(event) => { setNumero(event.target.value); setLeader(null); }} />
         </label>
@@ -161,7 +162,6 @@ export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message
           </label>
           <h3>5. Observaciones</h3>
           <label className="field">Observaciones<textarea name="observaciones" disabled={busy} /></label>
-          <label className="field">Fecha de llenado<input name="fecha_papel" type="date" disabled={busy} /></label>
           <button type="submit" className="btn primary" disabled={busy || (existe === 'si' && matches === null)}>Guardar ficha de líder</button>
         </form>
       )}

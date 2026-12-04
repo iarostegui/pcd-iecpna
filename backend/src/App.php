@@ -126,6 +126,8 @@ final class App
 
         // I02/I04 — captura, consulta y corrección de la ficha Persona.
         $router->add('POST', '/personas', [PersonaController::class, 'create']);
+        $router->add('POST', '/personas/registro', [PersonaController::class, 'register']);
+        $router->add('POST', '/personas/coincidencias-dni', [PersonaController::class, 'dniMatches']);
         $router->add('GET', '/personas', [PersonaController::class, 'list']);
         $router->add('POST', '/personas/busqueda', [PersonaController::class, 'search']);
         $router->add('GET', '/personas/{id}', [PersonaController::class, 'detail']);

@@ -95,6 +95,31 @@ final class PersonaCaptureTest extends TestCase
         self::assertSame(0, (int) $audit->fetchColumn());
     }
 
+    public function testIndependentDniAllocatesSuffixesAcrossSedes(): void
+    {
+        $dni = $this->dni();
+        $payload = $this->valid(['numero_documento' => $dni]);
+        $origins = [$this->ctx, $this->other, $this->other];
+        $expected = [$dni, $dni . '.1', $dni . '.2'];
+
+        foreach ($origins as $index => $context) {
+            $key = $this->newKey();
+            $result = $this->service->create($context, $payload, $key, independentDni: true)['body'];
+            $this->fichas[] = $result['ficha_id'];
+            $this->personas[] = $result['persona_id'];
+            $stmt = $this->pdo->prepare('SELECT numero_documento FROM persona WHERE id = ?');
+            $stmt->execute([$result['persona_id']]);
+            self::assertSame($expected[$index], $stmt->fetchColumn());
+            self::assertFalse($result['persona_reutilizada']);
+            self::assertSame($result, $this->service->create($context, $payload, $key, independentDni: true)['body']);
+        }
+        $lookup = $this->service->dniMatches($this->ctx, ['numero_documento' => $dni]);
+        self::assertTrue($lookup['otra_sede']);
+        self::assertSame([$dni], array_column($lookup['local'], 'numero_documento'));
+        $consultation = $this->service->list($this->ctx, [], ['tipo_documento' => 'DNI', 'numero_documento' => $dni . '.1']);
+        self::assertSame(array_reverse($expected), array_column($consultation['items'], 'numero_documento'));
+    }
+
     public function testIdempotencyReturnsSameFichaWithoutNewInsert(): void
     {
         $payload = $this->valid(['tipo_documento' => 'OTRO', 'numero_documento' => 'FAKE-001', 'nombres' => 'SINTETICO']);

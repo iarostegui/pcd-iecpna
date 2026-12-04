@@ -9,7 +9,7 @@ use Throwable;
 
 /**
  * Manejo centralizado: toda excepción se transforma en sobre JSON de error.
- * El detalle técnico se registra en error_log, nunca en la respuesta HTTP.
+ * El log registra metadatos de diagnóstico sin copiar datos de la solicitud.
  */
 final class ErrorHandler
 {
@@ -34,7 +34,7 @@ final class ErrorHandler
                 return;
             }
 
-            error_log(sprintf('[pcd] fatal: %s in %s:%d', $error['message'], $error['file'], $error['line']));
+            error_log(sprintf('[pcd] level=error fatal type=%d file=%s line=%d', $error['type'], basename($error['file']), $error['line']));
 
             if (!Response::sent()) {
                 http_response_code(500);
@@ -52,12 +52,14 @@ final class ErrorHandler
         [$status, $code, $message, $details] = self::describe($exception);
 
         error_log(sprintf(
-            '[pcd] %s %s -> %d %s: %s',
-            $request->method,
-            $request->path,
+            '[pcd] level=%s request_id=%s status=%d code=%s class=%s file=%s line=%d',
+            $status >= 500 ? 'error' : 'warning',
+            $request->requestId,
             $status,
             $code,
-            $exception->getMessage(),
+            $exception::class,
+            basename($exception->getFile()),
+            $exception->getLine(),
         ));
 
         if (!Response::sent()) {

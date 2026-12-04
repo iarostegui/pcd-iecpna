@@ -25,6 +25,22 @@ final class PersonaController
         Response::json($request, $result['status'], $result['body']);
     }
 
+    public static function register(Request $request): void
+    {
+        $context = AuthMiddleware::requireSessionAndCsrf($request);
+        $service = new PersonaService(Db::fromEnv()->pdo());
+        $result = $service->create($context, $request->json(), $request->header('idempotency-key'), independentDni: true);
+        Response::json($request, $result['status'], $result['body']);
+    }
+
+    public static function dniMatches(Request $request): void
+    {
+        $context = AuthMiddleware::requireOperationalSession();
+        AuthMiddleware::requireCsrf($request);
+        $service = new PersonaService(Db::fromEnv()->pdo());
+        Response::json($request, 200, $service->dniMatches($context, $request->json()));
+    }
+
     /** @param array<string,string> $params */
     public static function append(Request $request, array $params): void
     {

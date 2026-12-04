@@ -39,6 +39,7 @@ function DigitadorTasks({ auth }: { auth: AuthMe }) {
   const [opened, setOpened] = useState<Partial<Record<Task, true>>>({});
 
   const [result, setResult] = useState('');
+  const [initialFichaId, setInitialFichaId] = useState<number>();
   const [saving, setSaving] = useState(false);
   const capturing = selected === 'persona' || selected === 'grupo';
   const navigation = useRef<HTMLHeadingElement | HTMLButtonElement | null>(null);
@@ -74,6 +75,7 @@ function DigitadorTasks({ auth }: { auth: AuthMe }) {
                     `${result} ¿Deseas iniciar una ficha nueva?`
                   )) return;
                   if (id !== 'consulta') setResult('');
+                  else setInitialFichaId(undefined);
                   setOpened(current => ({ ...current, [id]: true }));
                   navigate(id);
                 }}>
@@ -93,12 +95,16 @@ function DigitadorTasks({ auth }: { auth: AuthMe }) {
         </div>
       )}
       {opened.persona && auth.sede_id !== null && (
-        <div hidden={selected !== 'persona'}><PersonaCapture auth={auth} onSaving={setSaving} onSaved={message => finish('persona', message)} /></div>
+        <div hidden={selected !== 'persona'}><PersonaCapture auth={auth} onSaving={setSaving} onSaved={message => finish('persona', message)} onOpenFicha={id => {
+          setInitialFichaId(id);
+          setOpened(current => ({ ...current, consulta: true }));
+          navigate('consulta');
+        }} /></div>
       )}
       {opened.grupo && auth.sede_id !== null && (
         <div hidden={selected !== 'grupo'}><GroupCapture onSaving={setSaving} onSaved={message => finish('grupo', message)} /></div>
       )}
-      {opened.consulta && <div hidden={selected !== 'consulta'}><PersonaConsultation /></div>}
+      {opened.consulta && <div hidden={selected !== 'consulta'}><PersonaConsultation key={initialFichaId ?? "listado"} initialFichaId={initialFichaId} /></div>}
     </>
   );
 }

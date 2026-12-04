@@ -37,3 +37,10 @@ MUST NOT afirmar detección automática de error de transcripción JUANA/Juan, J
 MUST registrar `ficha.created_at` y `created_by` en INSERT de ficha, sin insertar `auditoria_evento` en esa operación. PATCH genera evento solo con los campos efectivamente diferentes, valores antes/después; si no cambia valor, no hay evento.
 ## PER-11 — JSON fuente sin claves arbitrarias
 MUST validar `ficha.datos_fuente_json` contra [JSON Schema de Persona](../../../docs/03-base-datos/esquemas-json/ficha-persona.schema.json) y [GC](../../../docs/03-base-datos/esquemas-json/ficha-gc.schema.json) según tipo de ficha; `schema_version=1.0`, permitir NULL cuando no hay secciones, rechazar propiedades extra.
+
+
+## Captura interactiva con DNI coincidente
+
+Dado un DNI de ocho dígitos, cuando se verifica desde el formulario de alta autenticado, el sistema MUST buscar el número base y las variantes con sufijo. Si encuentra fichas de la sede activa, MUST mostrar número, nombres y apellidos, fecha de registro y código del digitador y permitir abrir cada ficha o continuar con un registro nuevo. Para otras sedes solo MUST devolver un indicador de coincidencia.
+
+Cuando se confirma un alta independiente con DNI coincidente, el backend MUST asignar en la misma transacción el siguiente sufijo numérico `.n` y conservar la unicidad. La forma base se usa si es el primer registro. Un reintento idempotente MUST devolver el alta original. La consulta por DNI MUST incluir las variantes del número base. El alta y anexo de integraciones existentes conservan el contrato anterior de reutilización documental.

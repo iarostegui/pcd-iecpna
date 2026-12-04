@@ -578,6 +578,63 @@ paths:
         '201': { description: 'Persona y ficha guardadas; muestra IDs persistidos', content: { application/json: { schema: { $ref: '#/components/schemas/PersonaGuardada' } } } }
         '409': { description: 'Conflicto de identidad o idempotencia', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { description: 'Datos estructuralmente inválidos', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /personas/registro:
+    post:
+      tags: [personas]
+      summary: Registrar una ficha y una Persona independiente cuando se captura un DNI coincidente
+      security: [{ cookieAuth: [], csrf: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PersonaInput' }
+      responses:
+        '201':
+          description: Alta confirmada. Si hay coincidencia, el servidor añade un sufijo correlativo al DNI persistido.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonaGuardada' }
+        '409': { description: 'Conflicto de idempotencia o de integridad' }
+        '422': { description: 'Datos de captura inválidos' }
+  /personas/coincidencias-dni:
+    post:
+      tags: [personas]
+      summary: Buscar el DNI de ocho dígitos y sus variantes en el registro
+      security: [{ cookieAuth: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [numero_documento]
+              properties:
+                numero_documento: { type: string, pattern: '^[0-9]{8}$' }
+      responses:
+        '200':
+          description: Fichas de la sede de la sesión y aviso sin detalle si existe coincidencia en otra sede
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [local, otra_sede]
+                properties:
+                  otra_sede: { type: boolean }
+                  local:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        ficha_id: { type: integer }
+                        numero_documento: { type: string }
+                        nombres: { type: string, nullable: true }
+                        apellido_paterno: { type: string, nullable: true }
+                        apellido_materno: { type: string, nullable: true }
+                        created_at: { type: string }
+                        digitador: { type: string }
+        '422': { description: 'DNI inválido o sesión sin sede de captura' }
   /personas/busqueda:
     post:
       tags: [personas]

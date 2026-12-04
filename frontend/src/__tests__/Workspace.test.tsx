@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { it, expect, vi } from 'vitest';
 import Workspace from '../components/Workspace';
@@ -9,7 +9,8 @@ it('confirma cancelar, guardar y abrir otra ficha después del guardado', async 
     { method: 'GET', path: '/api/v1/ubigeos?tipo=DEPARTAMENTO', response: () => jsonResponse(200, []) },
     { method: 'GET', path: '/api/v1/catalogos', response: () => jsonResponse(200, []) },
     { method: 'GET', path: '/api/v1/personas?pagina=1&tamano=10', response: () => jsonResponse(200, { items: [], total: 0 }) },
-    { method: 'POST', path: '/api/v1/personas', response: () => jsonResponse(201, {
+    { method: 'POST', path: '/api/v1/personas/coincidencias-dni', response: () => jsonResponse(200, { local: [], otra_sede: false }) },
+    { method: 'POST', path: '/api/v1/personas/registro', response: () => jsonResponse(201, {
       ficha_id: 80, persona_id: 42, persona_reutilizada: false, advertencias: [],
     }) },
   ]);
@@ -36,8 +37,9 @@ it('confirma cancelar, guardar y abrir otra ficha después del guardado', async 
   await user.type(screen.getByLabelText('Apellido paterno'), 'Ejemplo');
   await user.type(screen.getByLabelText('Apellido materno'), 'Prueba');
   await user.type(screen.getByLabelText('Teléfono'), '999888777');
+  await waitFor(() => expect(screen.queryByText('Verificando DNI…')).not.toBeInTheDocument());
   await user.click(screen.getByRole('button', { name: 'Registrar ficha' }));
-  expect(fetch.mock.calls.filter(([url, options]) => url === '/api/v1/personas' && options?.method === 'POST')).toHaveLength(0);
+  expect(fetch.mock.calls.filter(([url, options]) => url === '/api/v1/personas/registro' && options?.method === 'POST')).toHaveLength(0);
   confirm.mockReturnValueOnce(true);
   await user.click(screen.getByRole('button', { name: 'Registrar ficha' }));
   expect(await screen.findByText(/Ficha #80 registrada. Persona #42/)).toBeVisible();

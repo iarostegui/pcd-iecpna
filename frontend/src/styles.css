@@ -553,7 +553,7 @@ select {
   border-bottom: 1px solid #d9dfe6;
 }
 
-.required-mark::after { content: ' *'; font-weight: 700; }
+.required-mark::after { content: ' *'; color: #b91c1c; font-size: 1.15em; font-weight: 800; }
 
 
 .work-shell:has(> .task-toolbar) > :is(.work-header, [aria-labelledby="contexto-actual"]) {
