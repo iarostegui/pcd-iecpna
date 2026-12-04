@@ -62,14 +62,17 @@ export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message
     }
     if (onSaved && !window.confirm('¿Confirmas que deseas guardar esta ficha de líder?')) return;
     const body = JSON.stringify([leader.id, record]);
-    if (retry.current?.body !== body) {
-      retry.current = { body, key: crypto.randomUUID() };
-    }
     onSaving?.(true);
     setBusy(true);
     setError('');
     setNotice('');
     try {
+      if (retry.current?.body !== body) {
+        // getRandomValues también está disponible al probar por HTTP en la red local.
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        const key = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+        retry.current = { body, key };
+      }
       const result = await api.post<{ ficha_id: number }>(
         '/personas/' + leader.id + '/grupos', record, { 'Idempotency-Key': retry.current.key },
       );
