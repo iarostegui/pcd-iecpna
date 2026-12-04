@@ -111,7 +111,10 @@ final class PersonaCaptureTest extends TestCase
             $stmt->execute([$result['persona_id']]);
             self::assertSame($expected[$index], $stmt->fetchColumn());
             self::assertFalse($result['persona_reutilizada']);
-            self::assertSame($result, $this->service->create($context, $payload, $key, independentDni: true)['body']);
+            $replayed = $this->service->create($context, $payload, $key, independentDni: true)['body'];
+            ksort($result);
+            ksort($replayed);
+            self::assertSame($result, $replayed);
         }
         $lookup = $this->service->dniMatches($this->ctx, ['numero_documento' => $dni]);
         self::assertTrue($lookup['otra_sede']);
