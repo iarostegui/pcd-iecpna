@@ -98,14 +98,13 @@ function DigitadorTasks({ auth }: { auth: AuthMe }) {
       {opened.persona && auth.sede_id !== null && (
         <div hidden={selected !== 'persona'}><PersonaCapture auth={auth} onSaving={setSaving} onSaved={message => finish('persona', message)} onOpenFicha={id => {
           setInitialFichaId(id);
-          setOpened(current => ({ ...current, consulta: true }));
           navigate('consulta');
         }} /></div>
       )}
       {opened.grupo && auth.sede_id !== null && (
         <div hidden={selected !== 'grupo'}><GroupCapture onSaving={setSaving} onSaved={message => finish('grupo', message)} /></div>
       )}
-      {opened.consulta && <div hidden={selected !== 'consulta'}><OperationalConsultation auth={auth} key={initialFichaId ?? "listado"} initialFichaId={initialFichaId} /></div>}
+      {selected === 'consulta' && <OperationalConsultation auth={auth} initialFichaId={initialFichaId} />}
     </>
   );
 }

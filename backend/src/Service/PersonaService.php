@@ -329,8 +329,11 @@ final class PersonaService
         }
         $match = "p.tipo_documento = 'DNI' AND (p.numero_documento_norm = ? OR p.numero_documento_norm LIKE ?)";
         $params = [$dni, $dni . '.%', $ctx->sedeId];
-        $local = $this->pdo->prepare("SELECT f.id AS ficha_id, p.numero_documento, p.nombres,
-                p.apellido_paterno, p.apellido_materno, f.created_at, u.codigo AS digitador
+        $local = $this->pdo->prepare("SELECT f.id AS ficha_id, p.numero_documento,
+                COALESCE(JSON_VALUE(f.persona_capturada_json, '$.nombres'), p.nombres) AS nombres,
+                COALESCE(JSON_VALUE(f.persona_capturada_json, '$.apellido_paterno'), p.apellido_paterno) AS apellido_paterno,
+                COALESCE(JSON_VALUE(f.persona_capturada_json, '$.apellido_materno'), p.apellido_materno) AS apellido_materno,
+                f.created_at, u.codigo AS digitador
             FROM persona p JOIN ficha f ON f.persona_id = p.id
                 JOIN usuario u ON u.id = f.created_by
             WHERE $match AND f.sede_id = ? AND f.tipo_ficha = 'PERSONA'

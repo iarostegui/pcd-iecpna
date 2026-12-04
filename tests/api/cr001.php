@@ -123,12 +123,14 @@ expectStatus(403, fn () => $operation->modify($digitador, $fichaPerson, ['versio
 expectStatus(403, fn () => $operation->modify($otherDigitador, $fichaGc, ['version' => 1], $key . '-denied-gc', true),
     'CONSULTA-04 bloquea anulación ajena');
 
+$sibling = $persona->create($otherDigitador, $document + $identity, $key . '-shared-person')['body'];
 $corrected = $operation->modify($otherDigitador, $fichaPerson, ['version' => 1, 'numero_documento' => '00000042']
     + $document + $identity, $key . '-correct-person', false);
 check($corrected['persona']['numero_documento'] === '00000042.1'
     && $operation->detail($digitador, $fichaGc)['persona_id'] === $personId
-    && $operation->detail($digitador, $fichaGc)['persona']['numero_documento'] === '00000041',
-    'CONSULTA-05 corrige DNI solo en la ficha editada y deja intacto el líder vinculado');
+    && $operation->detail($digitador, $fichaGc)['persona']['numero_documento'] === '00000041'
+    && $operation->detail($otherDigitador, $sibling['ficha_id'])['persona']['numero_documento'] === '00000041',
+    'CONSULTA-05 corrige DNI solo en la ficha editada y deja intactas las demás fichas');
 $edited = $operation->modify($digitador, $fichaGc,
     ['version' => 1, 'persona_id' => $personId, 'observaciones' => 'Corrección sintética'] + $gc,
     $key . '-edit-gc', false);
@@ -136,7 +138,13 @@ check($edited['version'] === 2 && $edited['datos']['observaciones'] === 'Correcc
     'CONSULTA-06 edita GC con su líder original');
 expectStatus(409, fn () => $operation->modify($digitador, $fichaGc, ['version' => 1], $key . '-stale', true),
     'CONSULTA-07 la anulación valida la versión');
-$operation->modify($digitador, $fichaGc, ['version' => 2], $key . '-annul', true);
+$changedLeader = $operation->modify($digitador, $fichaGc,
+    ['version' => 2, 'persona_id' => $homonym['body']['persona_id'], 'numero_documento' => '00000042'] + $gc,
+    $key . '-change-leader', false);
+check($changedLeader['persona_id'] === $homonym['body']['persona_id'] && $changedLeader['version'] === 3
+    && $operation->detail($otherDigitador, $homonym['body']['ficha_id'])['version'] === 1,
+    'CONSULTA-07B cambia el vínculo sin modificar la ficha del nuevo líder');
+$operation->modify($digitador, $fichaGc, ['version' => 3], $key . '-annul', true);
 check($operation->list($digitador, [], false)['items'] === [] && $groups->existingGroups($digitador, 'Grupo sintético') === [],
     'CONSULTA-08 la ficha anulada sale de la consulta y de coincidencias');
 $stmt = $pdo->prepare("SELECT f.anulada_at, a.usuario_id, a.sesion_id

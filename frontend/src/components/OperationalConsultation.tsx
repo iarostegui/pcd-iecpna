@@ -47,6 +47,7 @@ export default function OperationalConsultation({ auth, initialFichaId }: { auth
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState<Detail>();
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -124,12 +125,12 @@ export default function OperationalConsultation({ auth, initialFichaId }: { auth
     {notice && <p role="status" className="notice info">{notice}</p>}
     {busy && <p role="status">Procesando…</p>}
     {detail ? <>
-      <button type="button" className="btn soft" disabled={busy} onClick={() => {
+      <button type="button" className="btn soft" disabled={busy || saving} onClick={() => {
         if (!editing || window.confirm('¿Descartar los cambios sin guardar?')) back();
       }}>Volver al listado</button>
       {editing ? detail.tipo_ficha === 'PERSONA'
-        ? <PersonaCapture auth={auth} edit={detail} onSaved={finish} onSaving={setBusy} />
-        : <GroupCapture edit={detail} onSaved={finish} onSaving={setBusy} />
+        ? <PersonaCapture auth={auth} edit={detail} onSaved={finish} onSaving={setSaving} />
+        : <GroupCapture edit={detail} onSaved={finish} onSaving={setSaving} />
         : <>
           <h3>Ficha #{detail.ficha_id} · {entity[detail.tipo_ficha]}</h3>
           <p>Registrada el {date.format(new Date(detail.created_at))}</p>
