@@ -1,11 +1,10 @@
 import { useRef, useState, type FormEvent } from 'react';
-import type { AuthMe } from '../api/types';
 import { api } from '../api/client';
 
 type Leader = { id: number; nombres: string; apellido_paterno: string; apellido_materno: string };
 type Match = { grupo_id: number; nombre: string; lider_nombre: string; estado_gc: string };
 
-export default function GroupCapture({ context }: { context?: Pick<AuthMe, 'presbiterio_nombre' | 'sede_nombre'> }) {
+export default function GroupCapture() {
   const [paperNumber, setPaperNumber] = useState('');
   const [leader, setLeader] = useState<Leader | null>(null);
   const [tipo, setTipo] = useState('DNI');
@@ -144,7 +143,6 @@ export default function GroupCapture({ context }: { context?: Pick<AuthMe, 'pres
               <option value="MUJERES">Mujeres</option><option value="MATRIMONIOS">Matrimonios</option><option value="MIXTO">Mixto</option>
             </select>
           </label>
-          {context && <p>Presbiterio: <strong>{context.presbiterio_nombre}</strong> · Sede: <strong>{context.sede_nombre}</strong>. Se registran desde tu sesión.</p>}
           <label className="field">Fecha de inicio<input name="fecha_inicio" type="date" disabled={busy} /></label>
           <label className="field">Capacidad aproximada<input name="capacidad" type="number" min={0} disabled={busy} /></label>
           <h3>3. Lugar habitual de reunión</h3>

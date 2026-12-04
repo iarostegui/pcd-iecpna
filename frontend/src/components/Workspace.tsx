@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import PersonaCapture from './PersonaCapture';
 import GroupCapture from './GroupCapture';
 import PersonaConsultation from './PersonaConsultation';
@@ -24,6 +25,43 @@ const GEO_LABEL: Record<GeoEstado, string> = {
   NO_DISPONIBLE: 'Ubicación no disponible',
   ERROR: 'Ubicación con error',
 };
+
+const TASKS = [
+  { id: 'persona', label: 'Registrar persona' },
+  { id: 'grupo', label: 'Registrar líder de grupo' },
+  { id: 'consulta', label: 'Consultar fichas' },
+] as const;
+
+type Task = (typeof TASKS)[number]['id'];
+
+function DigitadorTasks({ auth }: { auth: AuthMe }) {
+  const [selected, setSelected] = useState<Task | null>(null);
+  const [opened, setOpened] = useState<Partial<Record<Task, true>>>({});
+
+  return (
+    <>
+      <nav className="card" aria-labelledby="tareas-digitador">
+        <h2 id="tareas-digitador">¿Qué quieres hacer?</h2>
+        <div className="capture-grid">
+          {TASKS.map(({ id, label }) => (
+            <button key={id} className={`btn ${selected === id ? 'primary' : 'soft'}`}
+              type="button" aria-pressed={selected === id}
+              disabled={id !== 'consulta' && auth.sede_id === null}
+              onClick={() => {
+                setOpened(current => ({ ...current, [id]: true }));
+                setSelected(id);
+              }}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </nav>
+      {opened.persona && auth.sede_id !== null && <div hidden={selected !== 'persona'}><PersonaCapture auth={auth} /></div>}
+      {opened.grupo && auth.sede_id !== null && <div hidden={selected !== 'grupo'}><GroupCapture /></div>}
+      {opened.consulta && <div hidden={selected !== 'consulta'}><PersonaConsultation /></div>}
+    </>
+  );
+}
 
 export default function Workspace({ auth, gpsState, notice, onOpenContext, onLogout }: Props) {
   const usuario = auth.usuario_nombre ?? auth.usuario_codigo ?? `Usuario ${auth.usuario_id}`;
@@ -83,7 +121,7 @@ export default function Workspace({ auth, gpsState, notice, onOpenContext, onLog
         </p>
       </section>
 
-      <section className="card" aria-labelledby="alcance-i01">
+      {auth.perfil !== 'DIGITADOR' && <section className="card" aria-labelledby="alcance-i01">
         <h2 id="alcance-i01">Sesión y contexto habilitados</h2>
         {auth.perfil === 'REPORTES' ? (
           <p>
@@ -98,13 +136,14 @@ export default function Workspace({ auth, gpsState, notice, onOpenContext, onLog
           La sesión expira por inactividad o
           por duración absoluta; cualquier respuesta 401 devuelve al login.
         </p>
-      </section>
-      {auth.perfil !== 'REPORTES' && auth.sede_id !== null && <>
+      </section>}
+      {auth.perfil === 'DIGITADOR' && <DigitadorTasks key={auth.sede_id} auth={auth} />}
+      {auth.perfil === 'ADMIN' && auth.sede_id !== null && <>
         <PersonaCapture auth={auth} />
-        <GroupCapture key={auth.sede_id} context={auth} />
+        <GroupCapture key={auth.sede_id} />
       </>}
       {auth.perfil !== 'DIGITADOR' && <ProgressReport />}
-      {auth.perfil !== 'REPORTES' && <PersonaConsultation />}
+      {auth.perfil === 'ADMIN' && <PersonaConsultation />}
     </main>
   );
 }

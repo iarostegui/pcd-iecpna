@@ -82,7 +82,7 @@ describe('Captura I02 (solo información sintética)', () => {
       '4. Cónyuge — sección opcional', '5. Responsabilidad en la iglesia — sección opcional',
       '6. Observaciones', 'Control de digitalización (marcas del formulario físico)',
     ]);
-    expect(screen.getByText(/Sede Lima Centro/)).toBeInTheDocument();
+    expect(screen.queryByText('Sede Lima Centro')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Departamento').querySelector('option[value="15"]')).not.toBeNull());
     await user.selectOptions(screen.getByLabelText('Departamento'), '15');
     await waitFor(() => expect(screen.getByLabelText('Provincia').querySelector('option[value="1501"]')).not.toBeNull());

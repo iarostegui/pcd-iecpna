@@ -220,9 +220,6 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
         {groups.map(group => (
           <fieldset key={group.title} className="capture-group">
             <legend>{group.title}</legend>
-            {group.title.startsWith('3.') && (
-              <p>Presbiterio: <strong>{auth.presbiterio_nombre ?? auth.presbiterio_id}</strong> · Sede: <strong>{auth.sede_nombre ?? auth.sede_id}</strong>. Se registran desde tu sesión.</p>
-            )}
             <div className="capture-grid">
               {group.fields.map(field => (
                 <div key={field.key}>
