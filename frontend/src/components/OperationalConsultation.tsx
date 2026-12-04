@@ -166,23 +166,48 @@ export default function OperationalConsultation({ auth, initialFichaId }: { auth
       <h3>{filters === null ? 'Mis fichas de hoy' : 'Resultados de búsqueda'}</h3>
       {page?.total === 0 && <p>{filters === null ? 'Aún no tienes fichas registradas hoy.' : 'No se encontraron fichas.'}</p>}
       {page && page.total > 0 && <>
-        <p>{page.total} fichas · Página {page.pagina}</p>
-        <div className="stack">
-          {page.items.map(row => <article key={row.ficha_id} className="card stack">
-            <p><strong>Ficha #{row.ficha_id}</strong> · {entity[row.tipo_ficha]} · {date.format(new Date(row.created_at))}</p>
-            <p>{[row.nombres, row.apellido_paterno, row.apellido_materno].filter(Boolean).join(' ')} · {row.tipo_documento} {row.numero_documento}</p>
-            <div className="row wrap">
-              <button type="button" className="btn soft" disabled={busy} onClick={() => void open(row.ficha_id)}>Ver</button>
-              {row.puede_editar
-                ? <button type="button" className="btn soft" disabled={busy} onClick={() => void open(row.ficha_id, true)}>Editar</button>
-                : <span>Solo lectura · Registrada por otro digitador</span>}
-            </div>
-          </article>)}
+        <div className="fichas-grid-scroll" role="region" aria-label="Grilla de fichas" tabIndex={0}>
+          <table className="fichas-grid" aria-label={filters === null ? 'Mis fichas de hoy' : 'Resultados de búsqueda'}>
+            <thead>
+              <tr>
+                <th scope="col">Ficha</th>
+                <th scope="col">Fecha y hora</th>
+                <th scope="col">Entidad</th>
+                <th scope="col">Documento</th>
+                <th scope="col">Nombres y apellidos</th>
+                <th scope="col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {page.items.map(row => (
+                <tr key={row.ficha_id}>
+                  <th scope="row">#{row.ficha_id}</th>
+                  <td><time dateTime={row.created_at}>{date.format(new Date(row.created_at))}</time></td>
+                  <td>{entity[row.tipo_ficha]}</td>
+                  <td>{row.numero_documento ? `${row.tipo_documento ?? ''} ${row.numero_documento}`.trim() : '—'}</td>
+                  <td>{[row.nombres, row.apellido_paterno, row.apellido_materno].filter(Boolean).join(' ') || '—'}</td>
+                  <td>
+                    <div className="fichas-grid-actions">
+                      <button type="button" className="btn soft" disabled={busy} aria-label={`Ver ficha #${row.ficha_id}`}
+                        onClick={() => void open(row.ficha_id)}>Ver</button>
+                      {row.puede_editar
+                        ? <button type="button" className="btn soft" disabled={busy} aria-label={`Editar ficha #${row.ficha_id}`}
+                          onClick={() => void open(row.ficha_id, true)}>Editar</button>
+                        : <span className="muted">Solo lectura</span>}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        <div className="row">
-          <button type="button" className="btn soft" disabled={busy || page.pagina <= 1} onClick={() => void load(page.pagina - 1, filters)}>Anterior</button>
-          <button type="button" className="btn soft" disabled={busy || page.pagina * page.tamano >= page.total} onClick={() => void load(page.pagina + 1, filters)}>Siguiente</button>
-        </div>
+        <nav className="fichas-pagination" aria-label="Paginación de fichas">
+          <button type="button" className="btn soft" disabled={busy || page.pagina <= 1}
+            onClick={() => void load(page.pagina - 1, filters)}>Anterior</button>
+          <span aria-live="polite">Página {page.pagina} de {Math.ceil(page.total / page.tamano)} · {page.total} fichas</span>
+          <button type="button" className="btn soft" disabled={busy || page.pagina * page.tamano >= page.total}
+            onClick={() => void load(page.pagina + 1, filters)}>Siguiente</button>
+        </nav>
       </>}
     </>}
   </section>;

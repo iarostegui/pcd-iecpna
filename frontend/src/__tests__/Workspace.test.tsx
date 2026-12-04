@@ -53,3 +53,38 @@ it('confirma cancelar, guardar y abrir otra ficha después del guardado', async 
   expect(screen.getByRole('textbox', { name: 'Nombres' })).toHaveValue('');
   confirm.mockRestore();
 });
+
+it('pagina las fichas en la grilla operativa y mantiene las fichas ajenas en solo lectura', async () => {
+  const item = {
+    ficha_id: 81, tipo_ficha: 'GC', created_at: '2026-12-04T15:30:00Z',
+    tipo_documento: 'DNI', numero_documento: '00123456', nombres: 'Persona', apellido_paterno: 'Sintética',
+  };
+  mockApi([
+    { method: 'GET', path: '/api/v1/fichas/operativas?pagina=1', response: () => jsonResponse(200, {
+      pagina: 1, tamano: 1, total: 2, items: [{ ...item, puede_editar: true }],
+    }) },
+    { method: 'GET', path: '/api/v1/fichas/operativas?pagina=2', response: () => jsonResponse(200, {
+      pagina: 2, tamano: 1, total: 2, items: [{ ...item, ficha_id: 80, puede_editar: true }],
+    }) },
+    { method: 'POST', path: '/api/v1/fichas/operativas/busqueda', response: () => jsonResponse(200, {
+      pagina: 1, tamano: 25, total: 1, items: [{ ...item, ficha_id: 79, puede_editar: false }],
+    }) },
+  ]);
+  render(<Workspace auth={authMe({ sede_id: 1 })} gpsState={null} onOpenContext={() => {}} onLogout={async () => {}} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Consultar fichas' }));
+  await screen.findByRole('table', { name: 'Mis fichas de hoy' });
+  expect(screen.getByRole('columnheader', { name: 'Nombres y apellidos' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Editar ficha #81' })).toBeVisible();
+
+  await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+  expect(await screen.findByText('Página 2 de 2 · 2 fichas')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
+
+  await user.click(screen.getByRole('button', { name: 'Buscar' }));
+  await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
+  await screen.findByRole('table', { name: 'Resultados de búsqueda' });
+  expect(screen.getByRole('button', { name: 'Ver ficha #79' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Editar ficha #79' })).not.toBeInTheDocument();
+  expect(screen.getByText('Solo lectura')).toBeVisible();
+});
