@@ -98,12 +98,13 @@ expectStatus(409, fn () => $groups->create($digitador, $homonym['body']['persona
 $before = $persona->detail($otherDigitador, $personId);
 $saved = $groups->create($digitador, $personId, $gc, $key . '-gc');
 check($before === $persona->detail($otherDigitador, $personId), 'I03-03 conserva Persona ajena');
-$stmt = $pdo->prepare('SELECT capacidad, cantidad_integrantes_aprox, f.sede_id, f.created_by
+$stmt = $pdo->prepare('SELECT capacidad, cantidad_integrantes_aprox, f.sede_id, f.created_by, f.sesion_origen_id
     FROM grupo_crecer g JOIN ficha f ON f.id=g.ficha_id WHERE g.id=?');
 $stmt->execute([$saved['grupo_id']]);
 $record = $stmt->fetch();
 check((int) $record['capacidad'] === 12 && (int) $record['cantidad_integrantes_aprox'] === 4, 'I03-05 conserva ambos conteos');
 check((int) $record['sede_id'] === $fixed && (int) $record['created_by'] === $digitador->usuarioId, 'I03-06 sede y actor de la sesión');
+check((int) $record['sesion_origen_id'] === $digitador->sesionId, 'I03-AUD sesión exacta del alta GC');
 $match = $groups->existingGroups($digitador, 'Grupo sintético');
 check(count($match) === 1 && (int) $match[0]['lider_persona_id'] === $personId
     && $match[0]['lider_nombre'] === 'Líder sintético Prueba UAT', 'I03-04 muestra grupo y líder');

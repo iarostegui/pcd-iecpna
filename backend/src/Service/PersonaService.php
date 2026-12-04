@@ -335,14 +335,14 @@ final class PersonaService
         $stmt = $this->pdo->prepare(
             "INSERT INTO ficha (persona_id, presbiterio_id, sede_id, tipo_ficha,
                 numero_ficha, fecha_papel, responsable_papel, observaciones, control_papel,
-                datos_fuente_json, created_by)
-             VALUES (?, ?, ?, 'PERSONA', ?, ?, ?, ?, ?, ?, ?)"
+                datos_fuente_json, created_by, sesion_origen_id)
+             VALUES (?, ?, ?, 'PERSONA', ?, ?, ?, ?, ?, ?, ?, ?)"
         );
         $stmt->execute([
             $personaId, $ctx->presbiterioId, $ctx->sedeId,
             $f['numero_ficha'] ?? null, $f['fecha_papel'] ?? null,
             $f['responsable_papel'] ?? null, $f['observaciones'] ?? null,
-            $f['control_papel'] ?? null, $data['datos_fuente'], $ctx->usuarioId,
+            $f['control_papel'] ?? null, $data['datos_fuente'], $ctx->usuarioId, $ctx->sesionId,
         ]);
         return (int) $this->pdo->lastInsertId();
     }

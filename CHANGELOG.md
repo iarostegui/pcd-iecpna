@@ -1,5 +1,9 @@
 # Changelog documental y técnico — PCD
 
+## 2026-12-04 — Sesión de origen de la ficha
+- ALC-10 y OpenSpec de auditoría. Al guardar una ficha Persona o Grupo Crecer, el backend registra en la misma transacción la sesión autenticada de origen. Las correcciones conservan el vínculo.
+- La migración 003 amplía el esquema de forma aditiva y conserva las fichas históricas sin atribuirles una sesión.
+
 ## 2026-12-04 — Número de ficha digital
 - Persona y Líder de Grupo Crecer muestran el identificador generado por la base al confirmar el guardado. Los formularios de alta ya no solicitan número impreso ni responsable en papel (ALC-10, OpenSpec de captura y auditoría).
 - La autoría y hora de alta se registran en la ficha. La IP de ingreso y la ubicación opcional pertenecen a la sesión; el alta de ficha carece de una referencia directa a esa sesión. Se conserva la compatibilidad de los datos históricos.

@@ -88,10 +88,10 @@ final class GrupoService
             }
 
             $stmt = $this->pdo->prepare("INSERT INTO ficha
-                (persona_id, presbiterio_id, sede_id, tipo_ficha, numero_ficha, fecha_papel, responsable_papel, observaciones, created_by)
-                SELECT ?, ?, id, 'GC', ?, ?, ?, ?, ?
+                (persona_id, presbiterio_id, sede_id, tipo_ficha, numero_ficha, fecha_papel, responsable_papel, observaciones, created_by, sesion_origen_id)
+                SELECT ?, ?, id, 'GC', ?, ?, ?, ?, ?, ?
                 FROM organizacion WHERE id = ? AND padre_id = ? AND activo = 1 AND tipo = 'SEDE'");
-            $stmt->execute([$personId, $ctx->presbiterioId, ...array_values($ficha), $ctx->usuarioId, $ctx->sedeId, $ctx->presbiterioId]);
+            $stmt->execute([$personId, $ctx->presbiterioId, ...array_values($ficha), $ctx->usuarioId, $ctx->sesionId, $ctx->sedeId, $ctx->presbiterioId]);
             if ($stmt->rowCount() !== 1) {
                 throw new HttpException(403, 'invalid_context', 'La sede no pertenece al contexto activo.');
             }

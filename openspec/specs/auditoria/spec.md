@@ -2,7 +2,7 @@
 ## Requirement AUD-01: Login
 MUST registrar resultado éxito/fallo, presbiterio, usuario intentado, hora/IP y sesión cuando exista sin contraseña ni información sensible.
 ## Requirement AUD-02: Guardado
-MUST NOT registrar alta de una nueva ficha en `auditoria_evento`: su autor y hora están en `ficha.created_by/created_at`. Al editar, MUST registrar únicamente campos cuyo valor cambió, con valores antes/después, actor ID y código/perfil congelados, hora/IP/sesión. La auditoría acompaña la transacción de PATCH.
+MUST NOT registrar alta de una nueva ficha en `auditoria_evento`: su autor y hora están en `ficha.created_by/created_at`. Dada una sesión autenticada, cuando se guarda una ficha PERSONA o GC, el alta MUST guardar también `ficha.sesion_origen_id` desde el contexto del servidor. Los reintentos y correcciones MUST conservar la sesión original. Las fichas anteriores a la migración conservan NULL. Solo el acceso autorizado a auditoría puede consultar la IP de ingreso y la ubicación opcional de la sesión. Al editar, MUST registrar únicamente campos cuyo valor cambió, con valores antes/después, actor ID y código/perfil congelados, hora/IP/sesión. La auditoría acompaña la transacción de PATCH.
 ## Requirement AUD-03: Ubicación reutilizada
 MUST asociar a todos los guardados una única captura por sesión y nunca solicitarla de nuevo hasta nueva sesión; tras refresh leer snapshot del backend.
 ### Scenario — No disponible

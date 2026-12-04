@@ -36,7 +36,7 @@ Usar un subdominio y una base de datos aislados, sin fichas reales. El ZIP de Ac
 
 Desde la raíz del paquete, con la base nueva seleccionada en el cliente MySQL, aplicar en este orden.
 
-1. Ejecutar `database/001_initial.sql`, `database/002_cr001_expand.sql` y `database/002_calidad_sin_organizacion.sql`.
+1. Ejecutar `database/001_initial.sql`, `database/002_cr001_expand.sql`, `database/003_ficha_sesion_origen.sql` y `database/002_calidad_sin_organizacion.sql`.
 2. Cargar la referencia geográfica con `php scripts/i02/importar-ubigeo.php --file=database/ubigeo-referencia-usuario.csv --sha256=8a3abc99898d2927d926536e4f31120b324e08e571111414846c6d2508cb650b --fuente-tipo=usuario --referencia=H-UBIGEO-2026-11-04 --apply`.
 3. Ejecutar `database/003_cr001_organizacion.sql`. Ejecutar `php scripts/bootstrap-provision.php --mode=cr001-uat` y verificar 36 sedes y 182 cuentas iniciales.
 4. Configurar `PCD_CR001_ENABLED=true` y exponer solo `public-frontend/` y el punto de entrada del API. Proteger el archivo de configuración y mantener código, scripts, SQL y dependencias fuera del directorio público.
