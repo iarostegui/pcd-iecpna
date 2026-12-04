@@ -5,7 +5,7 @@ import type { AuthMe } from '../api/types';
 type Field =
   | 'tipo_documento' | 'numero_documento' | 'nombres' | 'apellido_paterno'
   | 'apellido_materno' | 'fecha_nacimiento' | 'sexo_codigo' | 'estado_civil_codigo'
-  | 'telefono' | 'correo' | 'facebook_usuario' | 'direccion'
+  | 'telefono' | 'correo' | 'direccion'
   | 'condicion_codigo' | 'fecha_condicion' | 'numero_ficha' | 'fecha_papel'
   | 'responsable_papel' | 'observaciones'
   | 'ubigeo_dpto_codigo' | 'ubigeo_prov_codigo' | 'ubigeo_dist_codigo'
@@ -18,7 +18,7 @@ type RecordForm = Record<Field, string>;
 const EMPTY: RecordForm = {
   tipo_documento: '', numero_documento: '', nombres: '', apellido_paterno: '',
   apellido_materno: '', fecha_nacimiento: '', sexo_codigo: '', estado_civil_codigo: '',
-  telefono: '', correo: '', facebook_usuario: '', direccion: '',
+  telefono: '', correo: '', direccion: '',
   condicion_codigo: '', fecha_condicion: '', numero_ficha: '', fecha_papel: '',
   responsable_papel: '', observaciones: '',
   ubigeo_dpto_codigo: '', ubigeo_prov_codigo: '', ubigeo_dist_codigo: '',
@@ -47,7 +47,7 @@ const groups: { title: string; fields: { key: Field; label: string; type?: strin
   ] },
   { title: 'Contacto y condición', fields: [
     { key: 'telefono', label: 'Teléfono' }, { key: 'correo', label: 'Correo electrónico', type: 'email' },
-    { key: 'facebook_usuario', label: 'Usuario Facebook' }, { key: 'direccion', label: 'Dirección' },
+    { key: 'direccion', label: 'Dirección' },
     { key: 'condicion_codigo', label: 'Condición (código)' },
     { key: 'fecha_condicion', label: 'Fecha de condición', type: 'date' },
   ] },
@@ -71,6 +71,17 @@ const groups: { title: string; fields: { key: Field; label: string; type?: strin
     { key: 'otra_fecha_desde', label: 'Desde (otra)', type: 'date' },
   ] },
 ];
+
+const requiredFields = new Set<Field>([
+  'tipo_documento', 'numero_documento', 'nombres', 'apellido_paterno', 'apellido_materno', 'telefono',
+]);
+
+const uppercaseFields = new Set<Field>([
+  'numero_documento', 'nombres', 'apellido_paterno', 'apellido_materno', 'direccion',
+  'numero_ficha', 'responsable_papel', 'observaciones', 'conyuge_numero_documento',
+  'conyuge_nombres_apellidos', 'nombre_sede_pastoreada', 'region_presbitero',
+  'descripcion', 'otra_descripcion',
+]);
 
 function key(): string {
   return typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() :
@@ -117,7 +128,7 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
 
   function change(field: Field, value: string): void {
     setForm(current => ({
-      ...current, [field]: value,
+      ...current, [field]: uppercaseFields.has(field) ? value.toLocaleUpperCase('es-PE') : value,
       ...(field === 'ubigeo_dpto_codigo' ? { ubigeo_prov_codigo: '', ubigeo_dist_codigo: '' } : {}),
       ...(field === 'ubigeo_prov_codigo' ? { ubigeo_dist_codigo: '' } : {}),
     }));
@@ -193,6 +204,7 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
       <p className="muted">Contexto de la ficha: <strong>{auth.presbiterio_nombre ?? `Presbiterio #${auth.presbiterio_id}`}</strong> · <strong>{auth.sede_nombre ?? 'Sede no seleccionada'}</strong>. Estos datos se registran desde la sesión.</p>
 
       <form onSubmit={e => void save(e)} className="capture-form">
+        <p>Los campos marcados con * son obligatorios.</p>
         <label>
           Anexar a Persona existente (ID, opcional; requiere DNI concordante)
           <input inputMode="numeric" value={personaAnexar} onChange={e => { setPersonaAnexar(e.target.value); idem.current = null; }} />
@@ -203,10 +215,10 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
             <div className="capture-grid">
               {group.fields.map(field => (
                 <label key={field.key}>
-                  {field.label}
+                  <span>{field.label}{requiredFields.has(field.key) && <span className="required-mark" aria-hidden="true" />}</span>
                   {field.key === 'tipo_documento' || field.key === 'conyuge_tipo_documento' ? (
-                    <select required={field.key === 'tipo_documento'} value={form[field.key]} onChange={e => change(field.key, e.target.value)}>
-                      <option value="">Sin documento</option>
+                    <select required={requiredFields.has(field.key)} value={form[field.key]} onChange={e => change(field.key, e.target.value)}>
+                      <option value="">{field.key === 'tipo_documento' ? 'Selecciona el tipo' : 'Sin documento'}</option>
                       <option value="DNI">DNI</option><option value="CE">C.E.</option><option value="OTRO">OTRO</option>
                     </select>
                   ) : (['sexo_codigo', 'estado_civil_codigo', 'condicion_codigo'] as Field[]).includes(field.key) ? (
@@ -220,7 +232,7 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
                       ))}
                     </select>
                   ) : (
-                    <input required={(['numero_documento', 'nombres', 'apellido_paterno', 'apellido_materno', 'telefono'] as Field[]).includes(field.key)} type={field.type ?? 'text'} value={form[field.key]}
+                    <input required={requiredFields.has(field.key)} type={field.type ?? 'text'} value={form[field.key]}
                       onChange={e => change(field.key, e.target.value)} />
                   )}
                 </label>

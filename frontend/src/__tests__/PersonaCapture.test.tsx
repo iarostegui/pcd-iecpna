@@ -36,10 +36,15 @@ describe('Captura I02 (solo información sintética)', () => {
     const user = userEvent.setup();
     await user.selectOptions(screen.getByLabelText('Tipo de documento'), 'DNI');
     await user.type(screen.getByLabelText(/número de documento \(conservar ceros\)/i), '00123456');
-    await user.type(screen.getByLabelText('Nombres'), 'PERSONA SINTETICA');
+    await user.type(screen.getByLabelText('Nombres'), 'Persona sintética');
     await user.type(screen.getByLabelText('Apellido paterno'), 'APELLIDO');
     await user.type(screen.getByLabelText('Apellido materno'), 'MATERNO');
     await user.type(screen.getByLabelText('Teléfono'), '999888777');
+    expect(screen.getByLabelText('Nombres')).toBeRequired();
+    expect(screen.getByLabelText('Nombres')).toHaveValue('PERSONA SINTÉTICA');
+    expect(screen.getByLabelText('Correo electrónico')).not.toBeRequired();
+    expect(screen.queryByLabelText('Usuario Facebook')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Correo electrónico'), 'prueba@example.test');
     await user.click(screen.getByLabelText('Ficha completa'));
     await user.click(screen.getByLabelText('Persona validada en papel'));
     await user.click(screen.getByRole('button', { name: /registrar ficha/i }));
@@ -47,7 +52,8 @@ describe('Captura I02 (solo información sintética)', () => {
     await screen.findByText(/ficha #50 registrada/i);
     const call = fetchMock.mock.calls.find(args => String(args[0]) === '/api/v1/personas');
     const body = JSON.parse(String(call?.[1]?.body)) as { numero_documento: string; control_papel: string };
-    expect(body.numero_documento).toBe('00123456');
+    expect(body).toMatchObject({ numero_documento: '00123456', nombres: 'PERSONA SINTÉTICA', correo: 'prueba@example.test' });
+    expect(body).not.toHaveProperty('facebook_usuario');
     expect(JSON.parse(body.control_papel)).toEqual({ ficha_completa: true, falta_informacion: false, persona_validada: true });
     expect(screen.getByRole('button', { name: 'Ficha registrada' })).toBeDisabled();
     expect(new Headers(call?.[1]?.headers).has('Idempotency-Key')).toBe(true);
