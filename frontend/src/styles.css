@@ -552,3 +552,5 @@ select {
   padding: 0.5rem;
   border-bottom: 1px solid #d9dfe6;
 }
+
+.required-mark::after { content: ' *'; font-weight: 700; }
