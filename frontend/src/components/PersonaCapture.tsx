@@ -1,3 +1,4 @@
+import type { EditableFicha } from './OperationalConsultation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api } from '../api/client';
 import type { AuthMe } from '../api/types';
@@ -89,27 +90,57 @@ function key(): string {
     `persona-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha }: { auth: AuthMe; onOpenFicha?: (id: number) => void; onSaved?: (message: string) => void; onSaving?: (saving: boolean) => void }) {
+export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, edit }: { auth: AuthMe; edit?: EditableFicha; onOpenFicha?: (id: number) => void; onSaved?: (message: string) => void; onSaving?: (saving: boolean) => void }) {
   const presbiterio = auth.presbiterio_nombre?.trim().toLocaleUpperCase('es-PE');
   const department = presbiterio === 'LIMA' ? '15' : presbiterio === 'LA LIBERTAD' ? '13' : '';
-  const [form, setForm] = useState<RecordForm>({ ...EMPTY, ubigeo_dpto_codigo: department });
+  const spouse = edit?.datos.conyuge as Record<string, unknown> | undefined;
+  const responsibilities = edit?.datos.responsabilidades as Record<string, unknown> | undefined;
+  const [form, setForm] = useState<RecordForm>(() => {
+    if (!edit) return { ...EMPTY, ubigeo_dpto_codigo: department };
+    const fields = { ...edit.persona, ...responsibilities, observaciones: edit.datos.observaciones,
+      conyuge_tipo_documento: spouse?.tipo_documento, conyuge_numero_documento: spouse?.numero_documento,
+      conyuge_nombres_apellidos: spouse?.nombres_apellidos };
+    return Object.fromEntries(Object.keys(EMPTY).map(field => [
+      field, String((fields as Record<string, unknown>)[field] ?? ''),
+    ])) as RecordForm;
+  });
   const [matches, setMatches] = useState<DniMatches | null>(null);
   const [lookupError, setLookupError] = useState(false);
   const [startNew, setStartNew] = useState(false);
-  const [lookupAttempt, setLookupAttempt] = useState(0);
-  const dni = form.tipo_documento === 'DNI' && /^[0-9]{8}$/.test(form.numero_documento) ? form.numero_documento : null;
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const lookupSequence = useRef(0);
+  const unchangedDocument = edit && edit.persona.tipo_documento === form.tipo_documento
+    && edit.persona.numero_documento === form.numero_documento;
+  const dni = form.tipo_documento === 'DNI'
+    && (/^[0-9]{8}$/.test(form.numero_documento) || unchangedDocument)
+    ? form.numero_documento.slice(0, 8) : null;
 
-  useEffect(() => {
+  async function verifyDni() {
     if (!dni) return;
-    let active = true;
-    const delay = window.setTimeout(() => {
-      void api.post<DniMatches>('/personas/coincidencias-dni', { numero_documento: dni })
-        .then(result => { if (active) setMatches(result); })
-        .catch(() => { if (active) setLookupError(true); });
-    }, 200);
-    return () => { active = false; window.clearTimeout(delay); };
-  }, [dni, lookupAttempt]);
-  const [bools, setBools] = useState({ es_lider_gc_intencion: false, es_pastor_sede: false, es_presbitero: false, tiene_responsabilidad: false });
+    const sequence = ++lookupSequence.current;
+    setLookupBusy(true);
+    setLookupError(false);
+    setMatches(null);
+    setStartNew(false);
+    try {
+      const result = await api.post<DniMatches>('/personas/coincidencias-dni', { numero_documento: dni });
+      if (lookupSequence.current === sequence) {
+        setMatches({ ...result, local: result.local.filter(row => row.ficha_id !== edit?.ficha_id) });
+        setError(null);
+      }
+    } catch {
+      if (lookupSequence.current === sequence) setLookupError(true);
+    } finally {
+      if (lookupSequence.current === sequence) setLookupBusy(false);
+    }
+  }
+
+  const [bools, setBools] = useState({
+    es_lider_gc_intencion: Boolean(edit?.persona.es_lider_gc_intencion),
+    es_pastor_sede: Boolean(responsibilities?.es_pastor_sede),
+    es_presbitero: Boolean(responsibilities?.es_presbitero),
+    tiene_responsabilidad: Boolean(responsibilities?.tiene_responsabilidad),
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<SaveResult | null>(null);
@@ -128,8 +159,8 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha }:
   useEffect(() => {
     void api.get<Ubigeo[]>('/ubigeos?tipo=DEPARTAMENTO').then(setUbigeos).catch(() => setUbigeos([]));
     void api.get<Catalogo[]>('/catalogos').then(setCatalogos).catch(() => setCatalogos([]));
-    void loadRecent();
-  }, [loadRecent]);
+    if (!edit) void loadRecent();
+  }, [edit, loadRecent]);
 
   useEffect(() => {
     if (!form.ubigeo_dpto_codigo) { setProvincias([]); return; }
@@ -145,6 +176,8 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha }:
 
   function change(field: Field, value: string): void {
     if (field === 'tipo_documento' || field === 'numero_documento') {
+      lookupSequence.current += 1;
+      setLookupBusy(false);
       setMatches(null);
       setLookupError(false);
       setStartNew(false);
@@ -204,16 +237,20 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha }:
     if (form.tipo_documento === 'DNI') {
       if (!dni) { setError('El DNI debe tener ocho dígitos.'); return; }
       if (!matches) { setError('Completa la verificación del DNI antes de guardar.'); return; }
-      if (matches.local.length > 0 && !startNew) { setError('Selecciona qué hacer con la coincidencia de DNI.'); return; }
+      if (matches.local.length > 0 && !unchangedDocument && !startNew) { setError('Selecciona qué hacer con la coincidencia de DNI.'); return; }
     }
     if (onSaved && !window.confirm('¿Confirmas que deseas guardar esta ficha?')) return;
     onSaving?.(true);
     setBusy(true);
     setError(null);
     try {
+      if (edit) {
+        await api.patch(`/fichas/operativas/${edit.ficha_id}`, { ...buildPayload(), version: edit.version });
+        onSaved?.(`Ficha #${edit.ficha_id} actualizada.`);
+        return;
+      }
       idem.current ??= key();
-      const path = form.tipo_documento === 'DNI' ? '/personas/registro' : '/personas';
-      const response = await api.post<SaveResult>(path, buildPayload(), { 'Idempotency-Key': idem.current });
+      const response = await api.post<SaveResult>('/personas/registro', buildPayload(), { 'Idempotency-Key': idem.current });
       idem.current = null;
       if (onSaved) {
         const identity = response.persona_reutilizada ? 'Se reutilizó la identidad existente.' : 'Nueva Persona.';
@@ -237,7 +274,7 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha }:
 
   return (
     <section className="card" aria-labelledby="i02-capture-title">
-      <h2 id="i02-capture-title">I02 · Captura de Persona y ficha</h2>
+      <h2 id="i02-capture-title">{edit ? `Editar ficha #${edit.ficha_id} · Persona` : 'I02 · Captura de Persona y ficha'}</h2>
       <p className="muted">Ingresa los datos de la persona.</p>
 
 
@@ -282,9 +319,10 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha }:
                   </label>
                   {field.key === 'numero_documento' && dni && (
                     <div className="stack" aria-live="polite">
-                      {lookupError ? <p role="alert">No se pudo verificar el DNI. <button className="btn soft" type="button"
-                        onClick={() => { setLookupError(false); setLookupAttempt(attempt => attempt + 1); }}>Reintentar</button></p>
-                        : !matches && <p>Verificando DNI…</p>}
+                      <button className="btn soft" type="button" disabled={lookupBusy || busy}
+                        onClick={() => void verifyDni()}>{lookupBusy ? 'Verificando DNI…' : 'Verificar DNI'}</button>
+                      {lookupError && <p role="alert">No se pudo verificar el DNI. Vuelve a intentarlo.</p>}
+                      {matches && matches.local.length === 0 && !matches.otra_sede && <p>DNI verificado. No se encontraron coincidencias.</p>}
                       {matches?.otra_sede && <p className="notice info">Este DNI también figura en otra sede.</p>}
                       {matches && matches.local.length > 0 && <>
                         <p>Hay fichas con este DNI en tu sede.</p>
@@ -294,10 +332,10 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha }:
                           {onOpenFicha && <button className="btn soft" type="button"
                             onClick={() => onOpenFicha(match.ficha_id)}>Abrir ficha #{match.ficha_id}</button>}
                         </li>)}</ul>
-                        <button className="btn soft" type="button" aria-pressed={startNew}
+                        {!unchangedDocument && <button className="btn soft" type="button" aria-pressed={startNew}
                           onClick={() => { setStartNew(true); setError(null); }}>
-                          Registrar nueva ficha
-                        </button>
+                          {edit ? 'Continuar con la corrección' : 'Registrar nueva ficha'}
+                        </button>}
                         {startNew && <p>El sistema asignará un sufijo al DNI al guardar.</p>}
                       </>}
                     </div>
@@ -333,7 +371,7 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha }:
           {saved.advertencias?.length ? ` ${saved.advertencias.join(' ')}` : ''}
         </p>}
         <div className="row">
-          <button className="btn primary" type="submit" disabled={busy || Boolean(saved) || auth.sede_id === null || auth.perfil === 'REPORTES'}>{busy ? 'Guardando…' : saved ? 'Ficha registrada' : 'Registrar ficha'}</button>
+          <button className="btn primary" type="submit" disabled={busy || Boolean(saved) || (!edit && auth.sede_id === null) || auth.perfil === 'REPORTES'}>{busy ? 'Guardando…' : saved ? 'Ficha registrada' : edit ? 'Guardar cambios' : 'Registrar ficha'}</button>
           {!onSaved && <button className="btn soft" type="button" onClick={reset} disabled={busy}>Nueva captura</button>}
         </div>
       </form>

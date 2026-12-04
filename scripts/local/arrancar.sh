@@ -18,6 +18,7 @@ fi
 compose=(docker compose --env-file .env.local)
 "${compose[@]}" up -d --wait db
 "${compose[@]}" exec -T db sh -ec 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --show-warnings -u "$MYSQL_USER" "$MYSQL_DATABASE"' < database/migrations/003_ficha_sesion_origen.sql
+"${compose[@]}" exec -T db sh -ec 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --show-warnings -u "$MYSQL_USER" "$MYSQL_DATABASE"' < database/migrations/004_ficha_operativa.sql
 "${compose[@]}" build app
 "${compose[@]}" run --rm --no-deps app sh -ec '
     archivo=$(mktemp)

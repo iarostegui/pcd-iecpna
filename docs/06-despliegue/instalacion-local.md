@@ -62,3 +62,15 @@ Las fichas anteriores a la migración tienen `sesion_origen_id` nulo. La IP corr
 ## Verificar respaldo y restauración
 
 Con los contenedores iniciados y solo datos de prueba, ejecuta `bash scripts/local/verificar-respaldo.sh`. Comprueba la restauración comparando el SQL de una base independiente con el respaldo original. El script imprime el nombre de la base restaurada y guarda la copia con su huella SHA-256 en `backups/`. Conserva ambos para inspección. El respaldo contiene hashes de las cuentas sintéticas, por lo que debe mantenerse privado.
+
+## Activar la consulta operativa de fichas
+
+Aplica [la migración 004](../../database/migrations/004_ficha_operativa.sql) después de la 003 y antes de reconstruir la aplicación. La migración añade dos columnas opcionales para registrar la anulación y almacenar los datos particulares de cada ficha. Las fichas anteriores siguen activas y muestran los datos consolidados que existen para ellas.
+
+```bash
+docker compose --env-file .env.local exec -T db sh -ec \
+  'MYSQL_PWD="$MYSQL_PASSWORD" mysql --show-warnings -u "$MYSQL_USER" "$MYSQL_DATABASE"' \
+  < database/migrations/004_ficha_operativa.sql
+```
+
+Reconstruye el servicio `app` con la misma configuración de red usada en tu instalación. Si tienes acceso temporal por Wi‑Fi, conserva el archivo o bloque adicional de puertos al ejecutar `docker compose up`.

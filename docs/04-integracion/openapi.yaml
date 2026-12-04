@@ -931,6 +931,93 @@ paths:
         '403': { description: 'Sin permiso', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
 
+  /fichas/operativas:
+    get:
+      tags: [personas]
+      summary: Listar fichas propias del día en hora de Lima
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: query
+          name: pagina
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Listado descendente de Persona y Líder GC con permisos por ficha }
+  /fichas/operativas/busqueda:
+    post:
+      tags: [personas]
+      summary: Buscar fichas activas en el ámbito de la sesión
+      security: [{ cookieAuth: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pagina: { type: integer, minimum: 1 }
+                ficha_id: { type: integer, minimum: 1 }
+                tipo_ficha: { type: string, enum: [PERSONA, GC] }
+                dni: { type: string, pattern: '^[0-9]{8}$' }
+                nombre: { type: string, maxLength: 300 }
+                desde: { type: string, format: date }
+                hasta: { type: string, format: date }
+      responses:
+        '200': { description: Resultados paginados y permisos por ficha }
+  /fichas/operativas/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [personas]
+      summary: Ver datos de una ficha dentro del ámbito operativo
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200': { description: Datos de Persona o Líder GC, versión y permisos }
+        '404': { description: Ficha inexistente, anulada o fuera de la sede }
+    patch:
+      tags: [personas]
+      summary: Corregir una ficha propia sin modificar la Persona compartida
+      security: [{ cookieAuth: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer, minimum: 1 }
+                persona_id: { type: integer, minimum: 1, description: Líder verificado cuando la ficha es GC }
+              description: Incluye los campos del formulario de Persona o Grupo Crecer según la ficha existente.
+      responses:
+        '200': { description: Ficha corregida }
+        '403': { description: Edición denegada }
+        '409': { description: Conflicto de versión, identidad o escritura concurrente }
+  /fichas/operativas/{id}/anulacion:
+    post:
+      tags: [personas]
+      summary: Anular una ficha propia de Líder GC y registrar la sesión de la anulación
+      security: [{ cookieAuth: [], csrf: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Anulación registrada sin borrar la ficha }
+        '403': { description: Ficha ajena o de tipo Persona }
+        '409': { description: La ficha cambió desde que se abrió }
   /fichas/{id}:
     get:
       tags: [personas]

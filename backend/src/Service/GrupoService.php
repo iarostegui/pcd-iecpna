@@ -21,16 +21,18 @@ final class GrupoService
         $this->idempotencia = new IdempotenciaRepository($pdo);
     }
 
-    public function identifyLeader(array $input): array
+    public function identifyLeader(array $input, ?SessionContext $context = null): array
     {
         $tipo = Validation::requiredEnum($input, 'tipo_documento', ['DNI', 'CE', 'OTRO']);
         $numero = Validation::requiredString($input, 'numero_documento', 1, 60);
         $norm = mb_strtoupper(preg_replace('/\s+/u', '', $numero) ?? $numero, 'UTF-8');
+        $scope = $context === null || $context->perfil === 'ADMIN' ? '' : ' AND f.sede_id = ?';
+        $params = $scope === '' ? [$tipo, $norm] : [$tipo, $norm, $context->sedeId];
         $stmt = $this->pdo->prepare("SELECT p.id, p.nombres, p.apellido_paterno, p.apellido_materno
              FROM persona p WHERE p.tipo_documento = ? AND BINARY p.numero_documento_norm = BINARY ?
-               AND EXISTS (SELECT 1 FROM ficha f WHERE f.persona_id = p.id AND f.tipo_ficha = 'PERSONA')
+               AND EXISTS (SELECT 1 FROM ficha f WHERE f.persona_id = p.id AND f.tipo_ficha = 'PERSONA' $scope)
              ORDER BY p.id LIMIT 2");
-        $stmt->execute([$tipo, $norm]);
+        $stmt->execute($params);
         $people = $stmt->fetchAll();
         if (count($people) > 1) {
             throw new HttpException(409, 'ambiguous_document', 'Hay más de una Persona con ese documento. Verifique el registro antes de vincular.');
@@ -48,7 +50,7 @@ final class GrupoService
             CONCAT_WS(' ', p.nombres, p.apellido_paterno, p.apellido_materno) AS lider_nombre
             FROM grupo_crecer g JOIN ficha f ON f.id = g.ficha_id
             JOIN persona p ON p.id = f.persona_id
-            WHERE f.sede_id = ? AND g.nombre = ?
+            WHERE f.sede_id = ? AND g.nombre = ? AND f.anulada_at IS NULL
             ORDER BY f.id DESC LIMIT 25");
         $stmt->execute([$ctx->sedeId, $name]);
 
@@ -67,12 +69,15 @@ final class GrupoService
             throw new HttpException(400, 'idempotency_key_required', 'Se requiere Idempotency-Key válida.');
         }
 
-        $leader = $this->identifyLeader($input);
+        $leader = $this->identifyLeader($input, $ctx);
         if ((int) $leader['id'] !== $personId) {
             throw new HttpException(409, 'identity_conflict', 'El documento no corresponde a la Persona indicada.');
         }
         unset($input['tipo_documento'], $input['numero_documento']);
         [$ficha, $grupo] = $this->validate($input);
+        if ($grupo['grupo_ya_existe'] === true) {
+            $this->existingGroups($ctx, $grupo['nombre']);
+        }
         $hash = Json::hashPayload(['operation' => 'gc', 'person' => $personId, 'sede' => $ctx->sedeId, 'ficha' => $ficha, 'grupo' => $grupo]);
         $previous = $this->idempotencia->find($ctx->usuarioId, $key);
         if ($previous !== null) {
@@ -128,7 +133,7 @@ final class GrupoService
         }
     }
 
-    private function validate(array $input): array
+    public function validate(array $input): array
     {
         $ficha = [
             'numero_ficha' => Validation::optionalString($input, 'numero_ficha', 50),
@@ -148,6 +153,9 @@ final class GrupoService
             'referencia' => Validation::optionalString($input, 'referencia', 350),
             'es_matrimonios' => $this->bool($input, 'es_matrimonios'),
         ];
+        if ($grupo['grupo_ya_existe'] === true && $grupo['nombre'] === null) {
+            throw Validation::invalid('nombre', 'Ingresa el nombre para verificar el grupo existente.');
+        }
         foreach (array_diff_key($input, $ficha, $grupo) as $field => $_) {
             throw Validation::invalid((string) $field, 'Propiedad de GCInput no reconocida.');
         }

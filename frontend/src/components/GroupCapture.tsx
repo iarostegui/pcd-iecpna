@@ -1,15 +1,18 @@
+import type { EditableFicha } from './OperationalConsultation';
 import { useRef, useState, type FormEvent } from 'react';
 import { api } from '../api/client';
 
 type Leader = { id: number; nombres: string; apellido_paterno: string; apellido_materno: string };
 type Match = { grupo_id: number; nombre: string; lider_nombre: string; estado_gc: string };
 
-export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message: string) => void; onSaving?: (saving: boolean) => void }) {
+export default function GroupCapture({ onSaved, onSaving, edit }: { edit?: EditableFicha; onSaved?: (message: string) => void; onSaving?: (saving: boolean) => void }) {
   const [leader, setLeader] = useState<Leader | null>(null);
-  const [tipo, setTipo] = useState('DNI');
-  const [numero, setNumero] = useState('');
-  const [nombre, setNombre] = useState('');
-  const [existe, setExiste] = useState('');
+  const initial = (field: string) => String(edit?.datos[field] ?? '');
+  const initialFlag = (field: string) => edit?.datos[field] == null ? '' : edit.datos[field] ? 'si' : 'no';
+  const [tipo, setTipo] = useState(String(edit?.persona.tipo_documento ?? 'DNI'));
+  const [numero, setNumero] = useState(String(edit?.persona.numero_documento ?? ''));
+  const [nombre, setNombre] = useState(initial('nombre'));
+  const [existe, setExiste] = useState(initialFlag('grupo_ya_existe'));
   const [matches, setMatches] = useState<Match[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -19,11 +22,22 @@ export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message
   async function lookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLeader(null);
+    setMatches(null);
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      setLeader(await api.post<Leader>('/grupos/lider-busqueda', { tipo_documento: tipo, numero_documento: numero }));
+      const current = edit && edit.persona.tipo_documento === tipo && edit.persona.numero_documento === numero
+        ? await api.get<EditableFicha>(`/fichas/operativas/${edit.ficha_id}`) : null;
+      if (current && current.persona.tipo_documento === tipo && current.persona.numero_documento === numero) {
+        setLeader({
+          id: current.persona_id, nombres: String(current.persona.nombres ?? ''),
+          apellido_paterno: String(current.persona.apellido_paterno ?? ''),
+          apellido_materno: String(current.persona.apellido_materno ?? ''),
+        });
+      } else {
+        setLeader(await api.post<Leader>('/grupos/lider-busqueda', { tipo_documento: tipo, numero_documento: numero }));
+      }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'No se pudo buscar la Persona.');
     } finally {
@@ -46,7 +60,11 @@ export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || leader === null || (existe === 'si' && matches === null)) return;
+    if (busy || leader === null) return;
+    if (existe === 'si' && matches === null) {
+      setError('Verifica el grupo y el líder antes de guardar.');
+      return;
+    }
     const form = event.currentTarget;
     const data = new FormData(form);
     const record: Record<string, string | number | boolean> = { tipo_documento: tipo, numero_documento: numero };
@@ -67,6 +85,13 @@ export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message
     setError('');
     setNotice('');
     try {
+      if (edit) {
+        await api.patch(`/fichas/operativas/${edit.ficha_id}`, {
+          ...record, persona_id: leader.id, version: edit.version,
+        });
+        onSaved?.(`Ficha #${edit.ficha_id} actualizada.`);
+        return;
+      }
       if (retry.current?.body !== body) {
         // getRandomValues también está disponible al probar por HTTP en la red local.
         const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -99,7 +124,7 @@ export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message
 
   return (
     <section className="card stack">
-      <h2>Ficha de Líder de Grupo Crecer</h2>
+      <h2>{edit ? `Editar ficha #${edit.ficha_id} · Líder GC` : 'Ficha de Líder de Grupo Crecer'}</h2>
       {error && <p className="notice warn" role="alert">{error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
       <form className="stack" onSubmit={(event) => void lookup(event)}
@@ -116,9 +141,10 @@ export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message
         </label>
         <button type="submit" className="btn soft" disabled={busy}>Buscar Persona</button>
       </form>
-      {leader !== null && (
-        <form className="stack" onSubmit={(event) => void save(event)}>
-          <p>Líder: {[leader.nombres, leader.apellido_paterno, leader.apellido_materno].filter(Boolean).join(' ')}</p>
+      {(leader !== null || edit) && (
+        <form className="stack" onSubmit={(event) => void save(event)} onInvalid={() => setError('Revisa los valores del formulario.')}>
+          {leader ? <p>Líder: {[leader.nombres, leader.apellido_paterno, leader.apellido_materno].filter(Boolean).join(' ')}</p>
+            : <p>Busca y verifica al líder antes de guardar.</p>}
           <h3>2. Datos del Grupo Crecer</h3>
           <label className="field">¿El grupo ya existe?
             <select name="grupo_ya_existe" value={existe} disabled={busy}
@@ -127,7 +153,7 @@ export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message
             </select>
           </label>
           <label className="field">Actualmente está
-            <select name="estado_gc" disabled={busy}><option value="">Sin informar</option><option value="ACTIVO">Activo</option>
+            <select name="estado_gc" defaultValue={initial('estado_gc')} disabled={busy}><option value="">Sin informar</option><option value="ACTIVO">Activo</option>
               <option value="EN_BAJA">En baja</option><option value="DADO_BAJA">Dado de baja</option>
             </select>
           </label>
@@ -145,27 +171,30 @@ export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message
             </div>
           )}
           <label className="field">Tipo de grupo
-            <select name="tipo_gc" disabled={busy}><option value="">Sin informar</option><option value="VARONES">Varones</option>
+            <select name="tipo_gc" defaultValue={initial('tipo_gc')} disabled={busy}><option value="">Sin informar</option><option value="VARONES">Varones</option>
               <option value="MUJERES">Mujeres</option><option value="MATRIMONIOS">Matrimonios</option><option value="MIXTO">Mixto</option>
             </select>
           </label>
-          <label className="field">Fecha de inicio<input name="fecha_inicio" type="date" disabled={busy} /></label>
-          <label className="field">Capacidad aproximada<input name="capacidad" type="number" min={0} disabled={busy} /></label>
+          <label className="field">Fecha de inicio<input name="fecha_inicio" defaultValue={initial('fecha_inicio')} type="date" disabled={busy} /></label>
+          <label className="field">Capacidad aproximada<input name="capacidad" defaultValue={initial('capacidad')} type="number" min={0} disabled={busy} /></label>
           <h3>3. Lugar habitual de reunión</h3>
-          <label className="field">Dirección / lugar<input name="direccion_lugar" disabled={busy} /></label>
-          <label className="field">Referencia<input name="referencia" disabled={busy} /></label>
+          <label className="field">Dirección / lugar<input name="direccion_lugar" defaultValue={initial('direccion_lugar')} disabled={busy} /></label>
+          <label className="field">Referencia<input name="referencia" defaultValue={initial('referencia')} disabled={busy} /></label>
           <h3>4. Integrantes</h3>
           <label className="field">Cantidad aproximada de integrantes
-            <input name="cantidad_integrantes_aprox" type="number" min={0} disabled={busy} />
+            <input name="cantidad_integrantes_aprox" defaultValue={initial('cantidad_integrantes_aprox')} type="number" min={0} disabled={busy} />
           </label>
           <label className="field">¿Es grupo de matrimonios?
-            <select name="es_matrimonios" disabled={busy}>
+            <select name="es_matrimonios" defaultValue={initialFlag('es_matrimonios')} disabled={busy}>
               <option value="">Sin informar</option><option value="si">Sí</option><option value="no">No</option>
             </select>
           </label>
           <h3>5. Observaciones</h3>
-          <label className="field">Observaciones<textarea name="observaciones" disabled={busy} /></label>
-          <button type="submit" className="btn primary" disabled={busy || (existe === 'si' && matches === null)}>Guardar ficha de líder</button>
+          <label className="field">Observaciones<textarea name="observaciones" defaultValue={initial('observaciones')} disabled={busy} /></label>
+          {existe === 'si' && matches === null && <p>Verifica el grupo y el líder para habilitar el guardado.</p>}
+          <button type="submit" className="btn primary" disabled={busy || leader === null || (existe === 'si' && matches === null)}>
+            {edit ? 'Guardar cambios' : 'Guardar ficha de líder'}
+          </button>
         </form>
       )}
     </section>

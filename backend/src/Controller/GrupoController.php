@@ -15,9 +15,9 @@ final class GrupoController
 {
     public static function identifyLeader(Request $request): void
     {
-        AuthMiddleware::requireOperationalSession();
+        $context = AuthMiddleware::requireOperationalSession();
         AuthMiddleware::requireCsrf($request);
-        $data = (new GrupoService(Db::fromEnv()->pdo()))->identifyLeader($request->json());
+        $data = (new GrupoService(Db::fromEnv()->pdo()))->identifyLeader($request->json(), $context);
         Response::json($request, 200, $data);
     }
 

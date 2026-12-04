@@ -50,7 +50,7 @@ jobs:
           mkdir -p build/pcd-uat/database
           cp -a frontend/dist/. build/pcd-uat/public-frontend/
           cp -a backend/public backend/src backend/vendor build/pcd-uat/backend/
-          cp database/migrations/{001_initial,002_cr001_expand,003_ficha_sesion_origen}.sql database/seeds/003_cr001_organizacion.sql build/pcd-uat/database/
+          cp database/migrations/{001_initial,002_cr001_expand,003_ficha_sesion_origen,004_ficha_operativa}.sql database/seeds/003_cr001_organizacion.sql build/pcd-uat/database/
           sed -n '/^INSERT IGNORE INTO catalogo /,$p' database/seeds/002_catalogos_calidad.sql > build/pcd-uat/database/002_calidad_sin_organizacion.sql
           test -s build/pcd-uat/database/002_calidad_sin_organizacion.sql
           mkdir -p build/pcd-uat/scripts/i02

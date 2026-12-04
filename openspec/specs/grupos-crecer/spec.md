@@ -19,3 +19,9 @@ MUST guardar en sede/presbiterio de sesión y actor; DIGITADOR edita únicamente
 El líder se deriva **exclusivamente de `ficha.persona_id`**, sin columna de líder en GC. FK compuesta GC.ficha_id+tipo debe apuntar a ficha GC. PATCH grupo usa versión de **ficha**, no tabla GC.
 ### Scenario
 GIVEN grupo con ficha.version=3 WHEN PATCH incluye version=2 THEN responder 409 sin cambios parciales.
+
+## Corrección y anulación
+
+El digitador de la sede activa MUST poder corregir exclusivamente su ficha GC, incluida la selección de otro líder verificado en su sede. El sistema MUST conservar las fichas de Persona y las fichas GC ajenas. Si el grupo ya existe, la verificación de coincidencias es obligatoria en el formulario de registro y edición.
+
+La anulación de una ficha GC propia MUST requerir confirmación, conservar el registro, registrar el actor, sesión y momento en auditoría y retirar la ficha anulada de la consulta operativa y de coincidencias de grupo.

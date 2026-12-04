@@ -97,7 +97,11 @@ final class PersonaService
                 $personaId = $this->insertPersona($data['persona'], null, $context->usuarioId);
             }
 
-            $fichaId = $this->insertFicha($personaId, $context, $data);
+            $captured = $independentDni ? $data['persona'] : null;
+            if ($captured !== null) {
+                unset($captured['numero_documento_norm']);
+            }
+            $fichaId = $this->insertFicha($personaId, $context, $data, $captured);
             $body = [
                 'ficha_id' => $fichaId,
                 'persona_id' => $personaId,
@@ -176,7 +180,7 @@ final class PersonaService
         $this->pdo->beginTransaction();
         try {
             $query = $this->pdo->prepare(
-                "SELECT created_by, version, observaciones, datos_fuente_json
+                "SELECT created_by, sede_id, version, observaciones, datos_fuente_json
                    FROM ficha WHERE id = ? AND tipo_ficha = 'PERSONA' FOR UPDATE"
             );
             $query->execute([$id]);
@@ -184,7 +188,8 @@ final class PersonaService
             if ($row === false) {
                 throw new HttpException(404, 'not_found', 'Ficha no encontrada.');
             }
-            if (!$this->mayEditFicha($context, (int) $row['created_by'])) {
+            if (!$this->mayEditFicha($context, (int) $row['created_by'])
+                || ($context->perfil === 'DIGITADOR' && $context->sedeId !== (int) $row['sede_id'])) {
                 throw new HttpException(403, 'forbidden', 'No tiene permiso para modificar esta ficha.');
             }
             if (Validation::requiredInt($payload, 'version') !== (int) $row['version']) {
@@ -338,6 +343,32 @@ final class PersonaService
         return ['local' => $local->fetchAll(PDO::FETCH_ASSOC), 'otra_sede' => (bool) $outside->fetchColumn()];
     }
 
+    public function prepareFichaCorrection(array $input, array $previous, int $author): array
+    {
+        $sameDocument = ($input['tipo_documento'] ?? null) === $previous['tipo_documento']
+            && ($input['numero_documento'] ?? null) === $previous['numero_documento'];
+        if ($sameDocument && $previous['tipo_documento'] === 'DNI') {
+            $input['numero_documento'] = substr($previous['numero_documento'], 0, 8);
+        }
+        $data = PersonaInputValidator::normalize($input);
+        $this->assertUbigeos($data['persona']);
+        $personaId = (int) $previous['persona_id'];
+        if (!$sameDocument) {
+            if ($data['clave_identidad'] !== null) {
+                $document = $this->allocateDni($data['numero_norm']);
+                $data['persona']['numero_documento'] = $document;
+                $data['persona']['numero_documento_norm'] = $document;
+                $data['clave_identidad'] = 'DNI:' . $document;
+            }
+            $personaId = $this->insertPersona($data['persona'], $data['clave_identidad'], $author);
+        } elseif ($previous['tipo_documento'] === 'DNI') {
+            $data['persona']['numero_documento'] = $previous['numero_documento'];
+        }
+        $data['persona_id'] = $personaId;
+        unset($data['persona']['numero_documento_norm']);
+        return $data;
+    }
+
     private function allocateDni(string $base): string
     {
         $stmt = $this->pdo->prepare('SELECT clave_identidad FROM persona
@@ -392,20 +423,20 @@ final class PersonaService
         return (int) $this->pdo->lastInsertId();
     }
 
-    private function insertFicha(int $personaId, SessionContext $ctx, array $data): int
+    private function insertFicha(int $personaId, SessionContext $ctx, array $data, ?array $captured): int
     {
         $f = $data['ficha'];
         $stmt = $this->pdo->prepare(
             "INSERT INTO ficha (persona_id, presbiterio_id, sede_id, tipo_ficha,
                 numero_ficha, fecha_papel, responsable_papel, observaciones, control_papel,
-                datos_fuente_json, created_by, sesion_origen_id)
-             VALUES (?, ?, ?, 'PERSONA', ?, ?, ?, ?, ?, ?, ?, ?)"
+                datos_fuente_json, created_by, sesion_origen_id, persona_capturada_json)
+             VALUES (?, ?, ?, 'PERSONA', ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
         $stmt->execute([
             $personaId, $ctx->presbiterioId, $ctx->sedeId,
             $f['numero_ficha'] ?? null, $f['fecha_papel'] ?? null,
             $f['responsable_papel'] ?? null, $f['observaciones'] ?? null,
-            $f['control_papel'] ?? null, $data['datos_fuente'], $ctx->usuarioId, $ctx->sesionId,
+            $f['control_papel'] ?? null, $data['datos_fuente'], $ctx->usuarioId, $ctx->sesionId, $captured === null ? null : Json::encode($captured),
         ]);
         return (int) $this->pdo->lastInsertId();
     }

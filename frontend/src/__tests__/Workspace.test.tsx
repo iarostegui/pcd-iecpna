@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { it, expect, vi } from 'vitest';
 import Workspace from '../components/Workspace';
@@ -37,7 +37,8 @@ it('confirma cancelar, guardar y abrir otra ficha después del guardado', async 
   await user.type(screen.getByLabelText('Apellido paterno'), 'Ejemplo');
   await user.type(screen.getByLabelText('Apellido materno'), 'Prueba');
   await user.type(screen.getByLabelText('Teléfono'), '999888777');
-  await waitFor(() => expect(screen.queryByText('Verificando DNI…')).not.toBeInTheDocument());
+  await user.click(screen.getByRole('button', { name: 'Verificar DNI' }));
+  await screen.findByText(/DNI verificado/);
   await user.click(screen.getByRole('button', { name: 'Registrar ficha' }));
   expect(fetch.mock.calls.filter(([url, options]) => url === '/api/v1/personas/registro' && options?.method === 'POST')).toHaveLength(0);
   confirm.mockReturnValueOnce(true);

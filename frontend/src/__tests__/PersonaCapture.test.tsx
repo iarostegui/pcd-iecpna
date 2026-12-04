@@ -49,7 +49,10 @@ describe('Captura I02 (solo información sintética)', () => {
     expect(screen.queryByLabelText('Responsable en papel')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Correo electrónico'), 'prueba@example.test');
     await user.click(screen.getByLabelText('Líder de Grupo Crecer'));
-    await waitFor(() => expect(screen.queryByText('Verificando DNI…')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Registrar ficha' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Completa la verificación del DNI antes de guardar.');
+    await user.click(screen.getByRole('button', { name: 'Verificar DNI' }));
+    await screen.findByText(/DNI verificado/);
     await user.click(screen.getByRole('button', { name: /registrar ficha/i }));
 
     await screen.findByText(/ficha #50 registrada/i);
@@ -76,6 +79,7 @@ describe('Captura I02 (solo información sintética)', () => {
     const user = userEvent.setup();
     await user.selectOptions(screen.getByLabelText('Tipo de documento'), 'DNI');
     await user.type(screen.getByLabelText(/número de documento/i), '00123456');
+    await user.click(screen.getByRole('button', { name: 'Verificar DNI' }));
     expect(await screen.findByText(/también figura en otra sede/)).toBeVisible();
     expect(screen.getByText(/00123456.1 · PERSONA PRUEBA UAT/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Abrir ficha #19' }));

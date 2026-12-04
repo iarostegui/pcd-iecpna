@@ -10,6 +10,7 @@ use Pcd\Controller\CatalogoController;
 use Pcd\Controller\ContextoController;
 use Pcd\Controller\HealthController;
 use Pcd\Controller\GrupoController;
+use Pcd\Controller\FichaController;
 use Pcd\Controller\OrganizacionController;
 use Pcd\Controller\PersonaController;
 use Pcd\Controller\ReporteController;
@@ -132,6 +133,11 @@ final class App
         $router->add('POST', '/personas/busqueda', [PersonaController::class, 'search']);
         $router->add('GET', '/personas/{id}', [PersonaController::class, 'detail']);
         $router->add('POST', '/personas/{id}/fichas', [PersonaController::class, 'append']);
+        $router->add('GET', '/fichas/operativas', [FichaController::class, 'today']);
+        $router->add('POST', '/fichas/operativas/busqueda', [FichaController::class, 'search']);
+        $router->add('GET', '/fichas/operativas/{id}', [FichaController::class, 'detail']);
+        $router->add('PATCH', '/fichas/operativas/{id}', [FichaController::class, 'update']);
+        $router->add('POST', '/fichas/operativas/{id}/anulacion', [FichaController::class, 'annul']);
         $router->add('GET', '/fichas/{id}', [PersonaController::class, 'ficha']);
         $router->add('PATCH', '/fichas/{id}', [PersonaController::class, 'updateFicha']);
 
