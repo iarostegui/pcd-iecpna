@@ -39,6 +39,8 @@ function DigitadorTasks({ auth }: { auth: AuthMe }) {
   const [opened, setOpened] = useState<Partial<Record<Task, true>>>({});
 
   const [result, setResult] = useState('');
+  const [saving, setSaving] = useState(false);
+  const capturing = selected === 'persona' || selected === 'grupo';
   const navigation = useRef<HTMLHeadingElement | HTMLButtonElement | null>(null);
   const navigated = useRef(false);
 
@@ -68,7 +70,10 @@ function DigitadorTasks({ auth }: { auth: AuthMe }) {
               <button key={id} className="btn soft" type="button"
                 disabled={id !== 'consulta' && auth.sede_id === null}
                 onClick={() => {
-                  setResult('');
+                  if (id !== 'consulta' && result && !window.confirm(
+                    `${result} ¿Deseas iniciar una ficha nueva?`
+                  )) return;
+                  if (id !== 'consulta') setResult('');
                   setOpened(current => ({ ...current, [id]: true }));
                   navigate(id);
                 }}>
@@ -78,14 +83,20 @@ function DigitadorTasks({ auth }: { auth: AuthMe }) {
           </div>
         </nav>
       ) : (
-        <button className="btn ghost" type="button"
-          ref={node => { navigation.current = node; }} onClick={() => navigate(null)}>Volver al inicio</button>
+        <div className="task-toolbar">
+          <button className="btn ghost" type="button" disabled={saving}
+            ref={node => { navigation.current = node; }} onClick={() => {
+              if (capturing && !window.confirm('¿Cancelar el registro y descartar los datos sin guardar?')) return;
+              if (capturing) setOpened(current => ({ ...current, [selected]: undefined }));
+              navigate(null);
+            }}>{capturing ? 'Cancelar registro' : 'Volver al inicio'}</button>
+        </div>
       )}
       {opened.persona && auth.sede_id !== null && (
-        <div hidden={selected !== 'persona'}><PersonaCapture auth={auth} onSaved={message => finish('persona', message)} /></div>
+        <div hidden={selected !== 'persona'}><PersonaCapture auth={auth} onSaving={setSaving} onSaved={message => finish('persona', message)} /></div>
       )}
       {opened.grupo && auth.sede_id !== null && (
-        <div hidden={selected !== 'grupo'}><GroupCapture onSaved={message => finish('grupo', message)} /></div>
+        <div hidden={selected !== 'grupo'}><GroupCapture onSaving={setSaving} onSaved={message => finish('grupo', message)} /></div>
       )}
       {opened.consulta && <div hidden={selected !== 'consulta'}><PersonaConsultation /></div>}
     </>

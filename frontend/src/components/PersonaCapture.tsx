@@ -90,7 +90,7 @@ function key(): string {
     `persona-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-export default function PersonaCapture({ auth, onSaved }: { auth: AuthMe; onSaved?: (message: string) => void }) {
+export default function PersonaCapture({ auth, onSaved, onSaving }: { auth: AuthMe; onSaved?: (message: string) => void; onSaving?: (saving: boolean) => void }) {
   const [form, setForm] = useState<RecordForm>({ ...EMPTY });
   const [bools, setBools] = useState({ es_lider_gc_intencion: false, es_pastor_sede: false, es_presbitero: false, tiene_responsabilidad: false });
   const [busy, setBusy] = useState(false);
@@ -182,6 +182,8 @@ export default function PersonaCapture({ auth, onSaved }: { auth: AuthMe; onSave
   async function save(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     if (busy || saved || auth.perfil === 'REPORTES') return;
+    if (onSaved && !window.confirm('¿Confirmas que deseas guardar esta ficha?')) return;
+    onSaving?.(true);
     setBusy(true);
     setError(null);
     try {
@@ -203,6 +205,7 @@ export default function PersonaCapture({ auth, onSaved }: { auth: AuthMe; onSave
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'No fue posible guardar la ficha.');
     } finally {
+      onSaving?.(false);
       setBusy(false);
     }
   }
@@ -314,7 +317,7 @@ export default function PersonaCapture({ auth, onSaved }: { auth: AuthMe; onSave
         </p>}
         <div className="row">
           <button className="btn primary" type="submit" disabled={busy || Boolean(saved) || auth.sede_id === null || auth.perfil === 'REPORTES'}>{busy ? 'Guardando…' : saved ? 'Ficha registrada' : 'Registrar ficha'}</button>
-          <button className="btn soft" type="button" onClick={reset} disabled={busy}>Nueva captura</button>
+          {!onSaved && <button className="btn soft" type="button" onClick={reset} disabled={busy}>Nueva captura</button>}
         </div>
       </form>
       {recent && <aside className="capture-recent">

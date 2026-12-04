@@ -554,3 +554,8 @@ select {
 }
 
 .required-mark::after { content: ' *'; font-weight: 700; }
+
+
+.work-shell:has(> .task-toolbar) > :is(.work-header, [aria-labelledby="contexto-actual"]) {
+  display: none;
+}

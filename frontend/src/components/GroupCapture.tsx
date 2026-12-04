@@ -4,7 +4,7 @@ import { api } from '../api/client';
 type Leader = { id: number; nombres: string; apellido_paterno: string; apellido_materno: string };
 type Match = { grupo_id: number; nombre: string; lider_nombre: string; estado_gc: string };
 
-export default function GroupCapture({ onSaved }: { onSaved?: (message: string) => void }) {
+export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message: string) => void; onSaving?: (saving: boolean) => void }) {
   const [paperNumber, setPaperNumber] = useState('');
   const [leader, setLeader] = useState<Leader | null>(null);
   const [tipo, setTipo] = useState('DNI');
@@ -47,7 +47,7 @@ export default function GroupCapture({ onSaved }: { onSaved?: (message: string) 
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (leader === null || (existe === 'si' && matches === null)) return;
+    if (busy || leader === null || (existe === 'si' && matches === null)) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const record: Record<string, string | number | boolean> = { tipo_documento: tipo, numero_documento: numero };
@@ -62,10 +62,12 @@ export default function GroupCapture({ onSaved }: { onSaved?: (message: string) 
         record[name] = value.trim();
       }
     }
+    if (onSaved && !window.confirm('¿Confirmas que deseas guardar esta ficha de líder?')) return;
     const body = JSON.stringify([leader.id, record]);
     if (retry.current?.body !== body) {
       retry.current = { body, key: crypto.randomUUID() };
     }
+    onSaving?.(true);
     setBusy(true);
     setError('');
     setNotice('');
@@ -90,6 +92,7 @@ export default function GroupCapture({ onSaved }: { onSaved?: (message: string) 
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'No se pudo guardar la ficha.');
     } finally {
+      onSaving?.(false);
       setBusy(false);
     }
   }
