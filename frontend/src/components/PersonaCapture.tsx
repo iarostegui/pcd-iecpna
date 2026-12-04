@@ -90,7 +90,7 @@ function key(): string {
     `persona-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-export default function PersonaCapture({ auth }: { auth: AuthMe }) {
+export default function PersonaCapture({ auth, onSaved }: { auth: AuthMe; onSaved?: (message: string) => void }) {
   const [form, setForm] = useState<RecordForm>({ ...EMPTY });
   const [bools, setBools] = useState({ es_lider_gc_intencion: false, es_pastor_sede: false, es_presbitero: false, tiene_responsabilidad: false });
   const [busy, setBusy] = useState(false);
@@ -192,8 +192,13 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
       idem.current ??= key();
       const path = id ? `/personas/${id}/fichas` : '/personas';
       const response = await api.post<SaveResult>(path, buildPayload(), { 'Idempotency-Key': idem.current });
-      setSaved(response);
       idem.current = null;
+      if (onSaved) {
+        const identity = response.persona_reutilizada ? 'Se reutilizó la identidad existente.' : 'Nueva Persona.';
+        onSaved([`Ficha #${response.ficha_id} registrada. Persona #${response.persona_id}.`, identity, ...response.advertencias ?? []].join(' '));
+        return;
+      }
+      setSaved(response);
       await loadRecent();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'No fue posible guardar la ficha.');

@@ -4,7 +4,7 @@ import { api } from '../api/client';
 type Leader = { id: number; nombres: string; apellido_paterno: string; apellido_materno: string };
 type Match = { grupo_id: number; nombre: string; lider_nombre: string; estado_gc: string };
 
-export default function GroupCapture() {
+export default function GroupCapture({ onSaved }: { onSaved?: (message: string) => void }) {
   const [paperNumber, setPaperNumber] = useState('');
   const [leader, setLeader] = useState<Leader | null>(null);
   const [tipo, setTipo] = useState('DNI');
@@ -73,7 +73,12 @@ export default function GroupCapture() {
       const result = await api.post<{ ficha_id: number }>(
         '/personas/' + leader.id + '/grupos', record, { 'Idempotency-Key': retry.current.key },
       );
-      setNotice('Ficha de líder guardada con número de registro ' + result.ficha_id + '.');
+      const message = 'Ficha de líder guardada con número de registro ' + result.ficha_id + '.';
+      if (onSaved) {
+        onSaved(message);
+        return;
+      }
+      setNotice(message);
       setLeader(null);
       setNumero('');
       setPaperNumber('');

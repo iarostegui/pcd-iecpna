@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PersonaCapture from './PersonaCapture';
 import GroupCapture from './GroupCapture';
 import PersonaConsultation from './PersonaConsultation';
@@ -38,26 +38,55 @@ function DigitadorTasks({ auth }: { auth: AuthMe }) {
   const [selected, setSelected] = useState<Task | null>(null);
   const [opened, setOpened] = useState<Partial<Record<Task, true>>>({});
 
+  const [result, setResult] = useState('');
+  const navigation = useRef<HTMLHeadingElement | HTMLButtonElement | null>(null);
+  const navigated = useRef(false);
+
+  useEffect(() => {
+    if (navigated.current) navigation.current?.focus();
+  }, [selected]);
+
+  function navigate(task: Task | null) {
+    navigated.current = true;
+    setSelected(task);
+  }
+
+  function finish(task: Task, message: string) {
+    setResult(message);
+    setOpened(current => ({ ...current, [task]: undefined }));
+    setSelected(current => current === task ? null : current);
+  }
+
   return (
     <>
-      <nav className="card" aria-labelledby="tareas-digitador">
-        <h2 id="tareas-digitador">¿Qué quieres hacer?</h2>
-        <div className="capture-grid">
-          {TASKS.map(({ id, label }) => (
-            <button key={id} className={`btn ${selected === id ? 'primary' : 'soft'}`}
-              type="button" aria-pressed={selected === id}
-              disabled={id !== 'consulta' && auth.sede_id === null}
-              onClick={() => {
-                setOpened(current => ({ ...current, [id]: true }));
-                setSelected(id);
-              }}>
-              {label}
-            </button>
-          ))}
-        </div>
-      </nav>
-      {opened.persona && auth.sede_id !== null && <div hidden={selected !== 'persona'}><PersonaCapture auth={auth} /></div>}
-      {opened.grupo && auth.sede_id !== null && <div hidden={selected !== 'grupo'}><GroupCapture /></div>}
+      {selected === null ? (
+        <nav className="card" aria-labelledby="tareas-digitador">
+          <h2 id="tareas-digitador" tabIndex={-1} ref={node => { navigation.current = node; }}>¿Qué quieres hacer?</h2>
+          {result && <p className="notice info" role="status">{result}</p>}
+          <div className="capture-grid">
+            {TASKS.map(({ id, label }) => (
+              <button key={id} className="btn soft" type="button"
+                disabled={id !== 'consulta' && auth.sede_id === null}
+                onClick={() => {
+                  setResult('');
+                  setOpened(current => ({ ...current, [id]: true }));
+                  navigate(id);
+                }}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </nav>
+      ) : (
+        <button className="btn ghost" type="button"
+          ref={node => { navigation.current = node; }} onClick={() => navigate(null)}>Volver al inicio</button>
+      )}
+      {opened.persona && auth.sede_id !== null && (
+        <div hidden={selected !== 'persona'}><PersonaCapture auth={auth} onSaved={message => finish('persona', message)} /></div>
+      )}
+      {opened.grupo && auth.sede_id !== null && (
+        <div hidden={selected !== 'grupo'}><GroupCapture onSaved={message => finish('grupo', message)} /></div>
+      )}
       {opened.consulta && <div hidden={selected !== 'consulta'}><PersonaConsultation /></div>}
     </>
   );
