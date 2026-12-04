@@ -212,7 +212,7 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
     <section className="card" aria-labelledby="i02-capture-title">
       <h2 id="i02-capture-title">I02 · Captura de Persona y ficha</h2>
       <p className="muted">Datos exclusivamente sintéticos. Se conserva una ficha por fuente y la identidad documental confiable se reutiliza sin sobrescribirla.</p>
-      <p className="notice info">H-24: presbiterio, sede, nombres, ambos apellidos, tipo y número de documento y teléfono obligatorios. Los ubigeos se toman del archivo geográfico suministrado para digitación, sin acreditar corte INEI. C.E. se captura sin fusión automática. Solo datos sintéticos durante UAT.</p>
+
 
 
       <form onSubmit={e => void save(e)} className="capture-form">
@@ -221,7 +221,7 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
           <fieldset key={group.title} className="capture-group">
             <legend>{group.title}</legend>
             {group.title.startsWith('3.') && (
-              <p>Presbiterio: <strong>{auth.presbiterio_nombre ?? auth.presbiterio_id}</strong> · Sede: <strong>{auth.sede_nombre ?? auth.sede_id}</strong></p>
+              <p>Presbiterio: <strong>{auth.presbiterio_nombre ?? auth.presbiterio_id}</strong> · Sede: <strong>{auth.sede_nombre ?? auth.sede_id}</strong>. Se registran desde tu sesión.</p>
             )}
             <div className="capture-grid">
               {group.fields.map(field => (

@@ -144,7 +144,7 @@ export default function GroupCapture({ context }: { context?: Pick<AuthMe, 'pres
               <option value="MUJERES">Mujeres</option><option value="MATRIMONIOS">Matrimonios</option><option value="MIXTO">Mixto</option>
             </select>
           </label>
-          {context && <p>Presbiterio: <strong>{context.presbiterio_nombre}</strong> · Sede: <strong>{context.sede_nombre}</strong></p>}
+          {context && <p>Presbiterio: <strong>{context.presbiterio_nombre}</strong> · Sede: <strong>{context.sede_nombre}</strong>. Se registran desde tu sesión.</p>}
           <label className="field">Fecha de inicio<input name="fecha_inicio" type="date" disabled={busy} /></label>
           <label className="field">Capacidad aproximada<input name="capacidad" type="number" min={0} disabled={busy} /></label>
           <h3>3. Lugar habitual de reunión</h3>
