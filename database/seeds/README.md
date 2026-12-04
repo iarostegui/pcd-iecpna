@@ -17,3 +17,12 @@
 ## CR-001 — Instalación inicial de organización
 
 [003_cr001_organizacion.sql](003_cr001_organizacion.sql) instala LIM, LAL, NAC y las 36 sedes con su código UBIGEO confirmado. Requiere el esquema 001, la expansión 002 y los códigos geográficos importados. Para una instalación nueva, separar del seed 002 su bloque inicial de organización histórica y ejecutar solo los catálogos de calidad. El instalador CR-001 rechaza una organización anterior o divergente y admite reejecución sobre sus propios registros. Se requiere validar esa carga en MySQL antes de usarla y completar el nuevo aprovisionamiento por sede. Aplicar en una base histórica requiere un procedimiento específico.
+
+
+## Datos de ubicación de sedes CR-001
+
+[004_cr001_datos_sede.sql](004_cr001_datos_sede.sql) aplica la información declarada en **Copia de LISTA EXACTA-2.docx** a las 35 sedes cuya identidad coincide con PCD. Requiere la migración 005 y el catálogo CR-001. La carga conserva identificadores, nombres, UBIGEO operativo y referencias manuales. Los valores de ubicación del documento se guardan como texto, con NULL para celdas sin información.
+
+NAC-S021 queda pendiente. PCD identifica esa sede como CHIMBOTE y el documento presenta SAN ISIDRO en la misma posición. Las direcciones de HUALASGOSDAY, ADAUMAS, EL OLIVO y MALLAN siguen sin informar. ANCHORCO conserva el distrito vacío y la dirección declarada «s/n».
+
+Para preparar una transferencia, exportar las cuatro columnas `*_catalogo` junto con los códigos de sede y presbiterio. Conciliar antes los nombres geográficos con el catálogo oficial que utilice el sistema de destino.

@@ -74,3 +74,17 @@ docker compose --env-file .env.local exec -T db sh -ec \
 ```
 
 Reconstruye el servicio `app` con la misma configuración de red usada en tu instalación. Si tienes acceso temporal por Wi‑Fi, conserva el archivo o bloque adicional de puertos al ejecutar `docker compose up`.
+
+
+## Actualizar ubicación y dirección de las sedes
+
+En una base local existente con el catálogo CR-001, aplica la ampliación y la carga en este orden. Ejecuta el cliente sin `--force` para que se detenga si los códigos o los nombres de sede no coinciden.
+
+```bash
+docker compose --env-file .env.local exec -T db sh -ec \
+  'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' \
+  < database/migrations/005_sede_datos_catalogo.sql &&
+docker compose --env-file .env.local exec -T db sh -ec \
+  'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' \
+  < database/seeds/004_cr001_datos_sede.sql
+```

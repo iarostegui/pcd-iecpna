@@ -500,8 +500,10 @@ run_check($results, 'S-07', 'Seguridad', 'Sin PII real ni dumps versionados', st
         'database/migrations/002_cr001_expand.sql',
         'database/migrations/003_ficha_sesion_origen.sql',
         'database/migrations/004_ficha_operativa.sql',
+        'database/migrations/005_sede_datos_catalogo.sql',
         'database/seeds/002_catalogos_calidad.sql',
         'database/seeds/003_cr001_organizacion.sql',
+        'database/seeds/004_cr001_datos_sede.sql',
         'openspec/changes/2026-12-03-cr-001-sedes/sedes-iniciales.csv',
     ];
     $unexpected = array_values(array_diff(array_filter(explode("\n", $files)), $allowed));
