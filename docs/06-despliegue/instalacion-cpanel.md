@@ -1,59 +1,123 @@
-# PCD — despliegue y operación en cPanel
-**Destino acordado:** `https://pcd.unobdata.com`, mismo hosting existente. La actual V2.2 estática es **solo demo**. Sustituirla por producción únicamente tras pruebas y respaldos.
+# Instalar PCD en un hosting de pruebas
 
-## 1. Prerrequisitos
-Verificar en cPanel ruta Document Root exacta, HTTPS válido y Force HTTPS; PHP 8.x compatible, OPcache, PHP-FPM si disponible y suficiente memoria, MySQL/MariaDB con InnoDB, espacio y backup. No inventar rutas por defecto.
+Este paquete instala una instancia UAT nueva con base aislada. Usa cuentas y fichas ficticias. Antes de abrir el sitio, acuerda quién puede acceder y protege el subdominio mediante el mecanismo de acceso del hosting. La habilitación para datos reales requiere la aprobación institucional y las pruebas de producción.
 
-## 2. Build
-En PC de desarrollo o CI (no en cPanel): `npm ci && npm run build`; generar `frontend/dist`. Desplegar assets versionados en raíz de documento; mantener `index.html` y `assets/`. **No necesita Node residente**.
+## 1. Confirmar que el hosting admite PCD
 
-## 3. API
-Crear `/api/v1` ruteada a PHP `backend/public/index.php` (configurar rewrite según Apache de hosting), colocar código y secretos fuera de webroot cuando sea posible. Evitar exponer `.env`, dumps y código fuente. Mantener mismo origen para evitar CORS complicado. HTTPS obligatorio.
+| Requisito | Qué comprobar |
+|---|---|
+| Servidor web | Apache 2.4 con `mod_rewrite` y permiso para usar las reglas de `.htaccess`. El directorio de documentos debe contener exclusivamente el frontend y su entrada pública a la API. |
+| PHP web y CLI | PHP 8.2 o posterior con sesiones, `pdo_mysql`, `mbstring` y Argon2id. Usa la misma versión para atender el sitio y para ejecutar los instaladores de la terminal. |
+| Base de datos | MySQL 8 con InnoDB y una base nueva. La compatibilidad de MariaDB debe comprobarse en el entorno elegido antes de usarla. |
+| Operación | HTTPS válido, posibilidad de guardar archivos privados fuera del directorio público, y acceso SSH o terminal equivalente para importar la referencia geográfica y aprovisionar cuentas. |
 
-## 4. Base
-Crear usuario y base MySQL específicos de PCD desde cPanel con privilegios mínimos. Ejecutar `database/migrations/001_initial.sql` en BD de pruebas primero; seed únicamente con catálogos comprobados. Provisionar contraseña común inicial de forma protegida (hash PHP) **sin texto claro en SQL/Git**.
+No se requiere Node.js en el hosting. El ZIP incluye los archivos estáticos de React y las dependencias de PHP.
 
-## 5. Seguridad/validación
-Cookies HttpOnly/Secure/SameSite, CSRF, rate-limit, no directory listing, cabeceras, control de acceso real. Hacer pruebas de todas las rutas, PII no persistida en navegador, auditoría y GPS 1 vez/sesión.
+## 2. Descargar y revisar el ZIP
 
-## 6. Rendimiento
-Medir carga progresiva contra baseline web existente; OPcache y caché assets; API no-store; índices. No utilizar procesos cron obligatorios, websocket ni workers residentes.
+En GitHub, abre la ejecución aprobada de **Paquete UAT PCD (sin despliegue)** y descarga el artefacto **pcd-uat-no-go-produccion**. Si la descarga de GitHub contiene `pcd-uat.zip`, extrae también ese ZIP. En la terminal, entra en el directorio `pcd-uat` y comprueba los archivos.
 
-## 7. Respaldo y rollback
-Backup protegido BD y versión build ANTES de reemplazar `index.html`; simulacro de restauración; despliegue reversible de activos y backend; monitorear errores 4xx/5xx. Establecer procedimiento de cierre de campaña y retención autorizada.
-
-## Notas
-El prototipo en `prototypes/` no autentica realmente y no debe usarse para fichas reales; despliegue productivo requiere backend PHP/MySQL terminado y probado.
-
-## Validación del modelo V4 antes de despliegue
-El `database/migrations/001_initial.sql` **fue reemplazado por un esquema nuevo de 11 tablas** para instalaciones desde cero. Si ya hay alguna BD con tablas anteriores **no aplicar 001 encima**, realizar respaldo, diagnóstico y migración de datos independiente. Primero ejecutar SQL y [seed](../../database/seeds/002_catalogos_calidad.sql) en base de **pruebas**; verificar `organizacion`, `catalogo`, `ubigeo`, `sesion`, FKs y CHECK; verificar su compatibilidad con versión real cPanel.
-
-Consulta de Persona/GC de alcance total solo dentro de funcionalidad autorizada, filtros opcionales Presbiterio/Sede; backend prohíbe modificar fichas ajenas. Carga de UBIGEO es entrada I02. [Checklist GO de producción](checklist-produccion.md) condiciona H-40, restore y seguridad.
-
-## Instalación nueva de CR-001 para UAT
-
-Usar un subdominio y una base de datos aislados, sin fichas reales. El ZIP de Actions incluye el frontend compilado, el backend y sus dependencias. Descomprimir fuera del webroot, verificar con `sha256sum -c SHA256SUMS.txt` y preparar `backend/.env` a partir de la plantilla protegida. Configurar las conexiones y credenciales de pruebas por el canal autorizado, conservando `PCD_ENV=uat`. Para un clon de una base existente se requiere un inventario y un procedimiento de conciliación específico.
-
-Desde la raíz del paquete, con la base nueva seleccionada en el cliente MySQL, aplicar en este orden.
-
-1. Ejecutar `database/001_initial.sql`, `database/002_cr001_expand.sql`, `database/003_ficha_sesion_origen.sql` y `database/002_calidad_sin_organizacion.sql`.
-2. Cargar la referencia geográfica con `php scripts/i02/importar-ubigeo.php --file=database/ubigeo-referencia-usuario.csv --sha256=8a3abc99898d2927d926536e4f31120b324e08e571111414846c6d2508cb650b --fuente-tipo=usuario --referencia=H-UBIGEO-2026-11-04 --apply`.
-3. Ejecutar `database/003_cr001_organizacion.sql`. Ejecutar `php scripts/bootstrap-provision.php --mode=cr001-uat` y verificar 36 sedes y 182 cuentas iniciales.
-4. Configurar `PCD_CR001_ENABLED=true` y exponer solo `public-frontend/` y el punto de entrada del API. Proteger el archivo de configuración y mantener código, scripts, SQL y dependencias fuera del directorio público.
-5. Verificar login por perfil, sede fija, captura, rechazo de cambio de contexto de DIGITADOR y creación de sede por ADMIN. Conservar evidencia de aceptación en el PR. Las cuentas de nuevas sedes quedan inactivas hasta el procedimiento de asignación de credenciales.
-
-Para retirar una UAT nueva, desactivar su acceso y conservar el respaldo y los registros de aceptación antes de retirar los artefactos. La restauración de una base preexistente requiere su respaldo verificado.
-
-## Inventario previo para una base con fichas
-
-Realizar el diagnóstico sobre una copia protegida de la base. Registrar únicamente metadatos técnicos y totales. Resguardar la relación institucional entre códigos históricos y definitivos fuera del repositorio.
-
-```sql
-SELECT tipo, activo, COUNT(*) AS total FROM organizacion GROUP BY tipo, activo;
-SELECT perfil, activo, COUNT(*) AS total FROM usuario GROUP BY perfil, activo;
-SELECT presbiterio_id, sede_id, tipo_ficha, COUNT(*) AS total
-  FROM ficha GROUP BY presbiterio_id, sede_id, tipo_ficha;
-SELECT ficha_tipo, COUNT(*) AS total FROM grupo_crecer GROUP BY ficha_tipo;
+```bash
+sha256sum -c SHA256SUMS.txt --quiet
+php -v
+php -r 'foreach (["pdo_mysql", "mbstring", "session"] as $ext) { if (!extension_loaded($ext)) { fwrite(STDERR, "Falta $ext\n"); exit(1); } } if (!defined("PASSWORD_ARGON2ID")) { fwrite(STDERR, "Falta Argon2id\n"); exit(1); }'
 ```
 
-Antes del corte, verificar que cada sede histórica tenga correspondencia única o una decisión de conservación como inactiva, que los IDs y autores de las fichas se mantengan y que los permisos anteriores queden revocados al cambiar de asignación. Revisar las sedes con fichas antes de moverlas de presbiterio, porque la FK de la ficha referencia ambos identificadores. La validación de una instalación nueva cubre otro escenario. La aprobación del inventario y una restauración de prueba son condiciones para decidir el procedimiento de transición.
+Si la comprobación de archivos o PHP falla, corrige la causa antes de cargar la base.
+
+## 3. Crear el sitio y separar lo público de lo privado
+
+1. Crea un sitio exclusivo, por ejemplo `pcd-uat.unobdata.com`. En cPanel, entra a **Domains**, crea el subdominio y elige un **Document Root separado** del portal principal. Usa la ruta exacta que muestra el panel.
+2. Coloca el paquete en una carpeta privada. Si el hosting permite apuntar el sitio directamente a `pcd-uat/public-frontend`, esa es la ruta pública. Si el panel obliga a usar otra ruta, copia **únicamente el contenido** de `public-frontend/`, incluido `.htaccess`, al Document Root.
+3. Si separaste físicamente el frontend, cambia `$entrypoint` en el `pcd-api.php` público por la **ruta absoluta privada** a `pcd-uat/backend/public/index.php`. El mismo dominio servirá la página y `/api/v1`.
+4. Emite el certificado TLS para el subdominio y activa la redirección a HTTPS. Si usas **Directory Privacy** u otro acceso previo, comprueba que protege tanto la portada como las rutas API del mismo origen.
+
+El sitio público contiene `index.html`, `assets/`, `pcd-api.php` y `.htaccess`. Mantén `backend/`, `database/`, `scripts/` y la configuración fuera del Document Root y de cualquier otra raíz web accesible, incluida la del sitio principal.
+
+## 4. Crear una base nueva y configurar el backend
+
+En **Manage My Databases** o el panel equivalente, crea una base y un usuario exclusivos de UAT. Anota los nombres completos, incluidos los prefijos del hosting, y el servidor MySQL que te indique el proveedor. El usuario que instala necesita los permisos de esquema y carga. Para la aplicación usa un usuario limitado a operaciones sobre sus datos, si el proveedor permite separar los privilegios.
+
+Desde la raíz del paquete, crea `backend/.env` a partir de `backend/.env.example` y limita su acceso al usuario de la cuenta. Completa el host, puerto, base, usuario, contraseña y origen HTTPS:
+
+```dotenv
+PCD_ENV=uat
+PCD_CR001_ENABLED=true
+PCD_API_BASE_PATH=/api/v1
+PCD_DB_HOST=HOST_MYSQL_DEL_PANEL
+PCD_DB_PORT=3306
+PCD_DB_NAME=CUENTA_BASE_UAT
+PCD_DB_USER=CUENTA_USUARIO_UAT
+PCD_DB_PASSWORD=CLAVE_DEL_USUARIO_MYSQL
+PCD_ALLOWED_ORIGINS=https://pcd-uat.unobdata.com
+PCD_SESSION_NAME=__Host-pcd_uat_sid
+PCD_COOKIE_SECURE=true
+PCD_CSRF_ENABLED=true
+PCD_ALLOW_BCRYPT_FALLBACK=false
+```
+
+Sustituye los valores de ejemplo por los de tu cuenta. Deja este archivo fuera de repositorios, correos y del directorio público. PHP lo carga tanto al abrir la API como al ejecutar los scripts de instalación.
+
+## 5. Cargar la base y aprovisionar las cuentas
+
+Desde la raíz de `pcd-uat`, ejecuta los SQL en el siguiente orden. Si usas phpMyAdmin, selecciona la base UAT e importa los mismos archivos. Si usas la terminal, sustituye estos tres datos por los del usuario con permisos de instalación. El cliente solicita su contraseña.
+
+```bash
+(
+  set -e
+  db_install=(mysql -h HOST_MYSQL_DEL_PANEL -u CUENTA_USUARIO_INSTALADOR -p CUENTA_BASE_UAT)
+  for sql in     001_initial     002_cr001_expand     003_ficha_sesion_origen     004_ficha_operativa     005_sede_datos_catalogo     002_calidad_sin_organizacion
+  do
+    "${db_install[@]}" < "database/$sql.sql"
+  done
+
+  php scripts/i02/importar-ubigeo.php     --file=database/ubigeo-referencia-usuario.csv     --sha256=8a3abc99898d2927d926536e4f31120b324e08e571111414846c6d2508cb650b     --fuente-tipo=usuario     --referencia=H-UBIGEO-2026-11-04     --apply
+
+  "${db_install[@]}" < database/003_cr001_organizacion.sql
+  "${db_install[@]}" < database/004_cr001_datos_sede.sql
+)
+```
+
+El importador PHP usa la conexión de `backend/.env`. Si separaste los usuarios, ejecuta la importación con la cuenta que tenga escritura en la base UAT. Ante una carga parcial, revisa el último paso completado antes de repetir archivos. La expansión 002 es para una base nueva.
+
+Después, aprovisiona cuentas en una terminal Bash. Ingresa claves nuevas y diferentes para ADMIN, REPORTES y el grupo de digitadores UAT. Guárdalas en un canal privado para los probadores autorizados.
+
+```bash
+(
+  set -e
+  read -rsp 'Clave temporal de digitadores UAT: ' PCD_UAT_DIGITADOR_PASSWORD; echo
+  read -rsp 'Clave de ADMIN UAT: ' PCD_ADMIN_PASSWORD; echo
+  read -rsp 'Clave de REPORTES UAT: ' PCD_REPORTES_PASSWORD; echo
+  export PCD_UAT_DIGITADOR_PASSWORD PCD_ADMIN_PASSWORD PCD_REPORTES_PASSWORD
+  php scripts/bootstrap-provision.php --mode=cr001-uat
+)
+```
+
+El catálogo esperado es de 36 sedes y el aprovisionamiento inicial de 182 cuentas. Los datos de ubicación adicionales se cargan en 35 sedes. Para NAC-S021 se conserva CHIMBOTE hasta conciliar su identidad con SAN ISIDRO.
+
+## 6. Validar antes de compartir el enlace
+
+En el navegador, usando HTTPS y desde tu móvil o PC:
+
+1. Abre `/api/v1/health` y comprueba que devuelve JSON. Abre `/api/v1/ready` y comprueba que la base aparece disponible.
+2. Comprueba que `/backend/.env`, `/database/001_initial.sql` y `/scripts/bootstrap-provision.php` son inaccesibles desde el navegador.
+3. Inicia sesión con una cuenta UAT. Confirma que el digitador está en su sede. Registra una Persona ficticia y luego una ficha de Líder GC. Revisa la confirmación por número de ficha y la consulta paginada.
+4. Comprueba con otro digitador de la misma sede que las fichas ajenas aparecen en solo lectura. Prueba una anulación sobre una ficha GC de prueba y confirma que desaparece del listado activo.
+5. Registra la versión probada y el resultado. Para compartir la UAT, envía solo la URL HTTPS a los probadores autorizados.
+
+| Síntoma | Revisar |
+|---|---|
+| Carga la pantalla, pero `/api/v1/health` devuelve HTML o 404 | Archivo `.htaccess`, reglas activas y ruta privada en `pcd-api.php`. |
+| `/api/v1/ready` devuelve 503 | Host, puerto, credenciales, nombre de la base y extensión `pdo_mysql`. |
+| El inicio de sesión se pierde tras entrar | Certificado HTTPS, cookie Secure y funcionamiento de las sesiones PHP. |
+| El catálogo de sedes aparece vacío | Orden de importación de UBIGEO, seed 003 y configuración `PCD_CR001_ENABLED=true`. |
+
+## 7. Enlazar desde unobdata.com
+
+La opción más simple es un botón o enlace a la URL HTTPS de la UAT. La aplicación se abre directamente en su propio dominio, por lo que el navegador llama a la API desde ese mismo origen. El enlace se puede crear sin cambiar el DNS de `unobdata.com`. Si se requiere un subdominio de la empresa, configúralo solo después de que el proveedor confirme que acepta ese dominio y te indique el registro DNS. Conserva los registros del sitio principal y del correo.
+
+## 8. Mantener o retirar la UAT
+
+Conserva el ZIP publicado y un respaldo de la base UAT. Antes de sustituir una versión, comprueba el respaldo y las migraciones nuevas. Para detener la prueba, retira el enlace y deshabilita el acceso a la instancia. No ejecutes `001_initial.sql` sobre una base que ya contiene fichas.
+
+Para una instalación de producción, consulta el checklist de producción del repositorio y el dictamen incluido en `LEER-ANTES-DE-DESPLEGAR.md`. El paquete UAT no reemplaza la validación del hosting ni la autorización institucional.

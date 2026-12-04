@@ -1,0 +1,16 @@
+# Guardar como backend/.env fuera del directorio público. Completar todos los valores de conexión.
+PCD_ENV=uat
+PCD_CR001_ENABLED=true
+PCD_API_BASE_PATH=/api/v1
+PCD_DB_HOST=
+PCD_DB_PORT=3306
+PCD_DB_NAME=
+PCD_DB_USER=
+PCD_DB_PASSWORD=
+# Indicar el origen HTTPS exacto del sitio, sin barra al final.
+PCD_ALLOWED_ORIGINS=
+PCD_SESSION_NAME=__Host-pcd_uat_sid
+PCD_COOKIE_SECURE=true
+PCD_CSRF_ENABLED=true
+PCD_ALLOW_BCRYPT_FALLBACK=false
+# Pasar las claves de aprovisionamiento solo a la terminal de instalación.
