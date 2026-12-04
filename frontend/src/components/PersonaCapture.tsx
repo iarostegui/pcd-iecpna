@@ -6,8 +6,8 @@ type Field =
   | 'tipo_documento' | 'numero_documento' | 'nombres' | 'apellido_paterno'
   | 'apellido_materno' | 'fecha_nacimiento' | 'sexo_codigo' | 'estado_civil_codigo'
   | 'telefono' | 'correo' | 'direccion'
-  | 'condicion_codigo' | 'fecha_condicion' | 'numero_ficha' | 'fecha_papel'
-  | 'responsable_papel' | 'observaciones'
+  | 'condicion_codigo' | 'fecha_condicion' | 'fecha_papel'
+  | 'observaciones'
   | 'ubigeo_dpto_codigo' | 'ubigeo_prov_codigo' | 'ubigeo_dist_codigo'
   | 'conyuge_tipo_documento' | 'conyuge_numero_documento' | 'conyuge_nombres_apellidos'
   | 'nombre_sede_pastoreada' | 'region_presbitero' | 'descripcion'
@@ -19,8 +19,8 @@ const EMPTY: RecordForm = {
   tipo_documento: '', numero_documento: '', nombres: '', apellido_paterno: '',
   apellido_materno: '', fecha_nacimiento: '', sexo_codigo: '', estado_civil_codigo: '',
   telefono: '', correo: '', direccion: '',
-  condicion_codigo: '', fecha_condicion: '', numero_ficha: '', fecha_papel: '',
-  responsable_papel: '', observaciones: '',
+  condicion_codigo: '', fecha_condicion: '', fecha_papel: '',
+  observaciones: '',
   ubigeo_dpto_codigo: '', ubigeo_prov_codigo: '', ubigeo_dist_codigo: '',
   conyuge_tipo_documento: '', conyuge_numero_documento: '', conyuge_nombres_apellidos: '',
   nombre_sede_pastoreada: '', region_presbitero: '', descripcion: '',
@@ -36,7 +36,6 @@ type PersonaPage = { pagina: number; tamano: number; total: number; items: Array
 
 const groups: { title: string; fields: { key: Field; label: string; type?: string }[] }[] = [
   { title: '1. Datos personales', fields: [
-    { key: 'numero_ficha', label: 'Número de ficha (opcional)' },
     { key: 'tipo_documento', label: 'Tipo de documento' },
     { key: 'numero_documento', label: 'Número de documento (conservar ceros)' },
     { key: 'nombres', label: 'Nombres' },
@@ -70,7 +69,6 @@ const groups: { title: string; fields: { key: Field; label: string; type?: strin
   { title: '6. Observaciones', fields: [
     { key: 'observaciones', label: 'Observaciones' },
     { key: 'fecha_papel', label: 'Fecha de papel', type: 'date' },
-    { key: 'responsable_papel', label: 'Responsable en papel' },
   ] },
 ];
 
@@ -80,7 +78,7 @@ const requiredFields = new Set<Field>([
 
 const uppercaseFields = new Set<Field>([
   'numero_documento', 'nombres', 'apellido_paterno', 'apellido_materno', 'direccion',
-  'numero_ficha', 'responsable_papel', 'observaciones', 'conyuge_numero_documento',
+  'observaciones', 'conyuge_numero_documento',
   'conyuge_nombres_apellidos', 'nombre_sede_pastoreada', 'region_presbitero',
   'descripcion', 'otra_descripcion',
 ]);

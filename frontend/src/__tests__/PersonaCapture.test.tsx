@@ -44,6 +44,8 @@ describe('Captura I02 (solo información sintética)', () => {
     expect(screen.getByLabelText('Nombres')).toHaveValue('PERSONA SINTÉTICA');
     expect(screen.getByLabelText('Correo electrónico')).not.toBeRequired();
     expect(screen.queryByLabelText('Usuario Facebook')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/número de ficha/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Responsable en papel')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Correo electrónico'), 'prueba@example.test');
     await user.click(screen.getByLabelText('Ficha completa'));
     await user.click(screen.getByLabelText('Persona validada en papel'));
@@ -54,6 +56,8 @@ describe('Captura I02 (solo información sintética)', () => {
     const body = JSON.parse(String(call?.[1]?.body)) as { numero_documento: string; control_papel: string };
     expect(body).toMatchObject({ numero_documento: '00123456', nombres: 'PERSONA SINTÉTICA', correo: 'prueba@example.test' });
     expect(body).not.toHaveProperty('facebook_usuario');
+    expect(body).not.toHaveProperty('numero_ficha');
+    expect(body).not.toHaveProperty('responsable_papel');
     expect(JSON.parse(body.control_papel)).toEqual({ ficha_completa: true, falta_informacion: false, persona_validada: true });
     expect(screen.getByRole('button', { name: 'Ficha registrada' })).toBeDisabled();
     expect(new Headers(call?.[1]?.headers).has('Idempotency-Key')).toBe(true);

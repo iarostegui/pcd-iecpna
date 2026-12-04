@@ -5,7 +5,6 @@ type Leader = { id: number; nombres: string; apellido_paterno: string; apellido_
 type Match = { grupo_id: number; nombre: string; lider_nombre: string; estado_gc: string };
 
 export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message: string) => void; onSaving?: (saving: boolean) => void }) {
-  const [paperNumber, setPaperNumber] = useState('');
   const [leader, setLeader] = useState<Leader | null>(null);
   const [tipo, setTipo] = useState('DNI');
   const [numero, setNumero] = useState('');
@@ -51,7 +50,6 @@ export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message
     const form = event.currentTarget;
     const data = new FormData(form);
     const record: Record<string, string | number | boolean> = { tipo_documento: tipo, numero_documento: numero };
-    if (paperNumber.trim()) record.numero_ficha = paperNumber.trim();
     for (const [name, value] of data) {
       if (typeof value !== 'string' || value.trim() === '') continue;
       if (name === 'capacidad' || name === 'cantidad_integrantes_aprox') {
@@ -75,7 +73,7 @@ export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message
       const result = await api.post<{ ficha_id: number }>(
         '/personas/' + leader.id + '/grupos', record, { 'Idempotency-Key': retry.current.key },
       );
-      const message = 'Ficha de líder guardada con número de registro ' + result.ficha_id + '.';
+      const message = `Ficha de líder #${result.ficha_id} registrada.`;
       if (onSaved) {
         onSaved(message);
         return;
@@ -83,7 +81,6 @@ export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message
       setNotice(message);
       setLeader(null);
       setNumero('');
-      setPaperNumber('');
       setNombre('');
       setExiste('');
       setMatches(null);
@@ -104,9 +101,6 @@ export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message
       {notice && <p className="notice" role="status">{notice}</p>}
       <form className="stack" onSubmit={(event) => void lookup(event)}>
         <h3>1. Datos del líder</h3>
-        <label className="field">Número de ficha
-          <input value={paperNumber} onChange={(event) => setPaperNumber(event.target.value)} disabled={busy} />
-        </label>
         <label className="field">Tipo de documento
           <select value={tipo} disabled={busy} onChange={(event) => { setTipo(event.target.value); setLeader(null); }}>
             <option value="DNI">DNI</option><option value="CE">C.E.</option><option value="OTRO">Otro</option>
@@ -168,7 +162,6 @@ export default function GroupCapture({ onSaved, onSaving }: { onSaved?: (message
           <h3>5. Observaciones</h3>
           <label className="field">Observaciones<textarea name="observaciones" disabled={busy} /></label>
           <label className="field">Fecha de llenado<input name="fecha_papel" type="date" disabled={busy} /></label>
-          <label className="field">Responsable<input name="responsable_papel" disabled={busy} /></label>
           <button type="submit" className="btn primary" disabled={busy || (existe === 'si' && matches === null)}>Guardar ficha de líder</button>
         </form>
       )}
