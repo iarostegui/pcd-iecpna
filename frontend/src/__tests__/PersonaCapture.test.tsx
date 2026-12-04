@@ -77,6 +77,11 @@ describe('Captura I02 (solo información sintética)', () => {
     setup(true);
     render(<PersonaCapture auth={authMe({ sede_id: 1, sede_nombre: 'Sede Lima Centro' })} />);
     const user = userEvent.setup();
+    expect(screen.getAllByRole('group').map(group => group.querySelector('legend')?.textContent)).toEqual([
+      '1. Datos personales', '2. Contacto y dirección', '3. Datos de la iglesia',
+      '4. Cónyuge — sección opcional', '5. Responsabilidad en la iglesia — sección opcional',
+      '6. Observaciones', 'Control de digitalización (marcas del formulario físico)',
+    ]);
     expect(screen.getByText(/Sede Lima Centro/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Departamento').querySelector('option[value="15"]')).not.toBeNull());
     await user.selectOptions(screen.getByLabelText('Departamento'), '15');

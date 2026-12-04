@@ -1,21 +1,12 @@
 import { useRef, useState, type FormEvent } from 'react';
+import type { AuthMe } from '../api/types';
 import { api } from '../api/client';
 
 type Leader = { id: number; nombres: string; apellido_paterno: string; apellido_materno: string };
 type Match = { grupo_id: number; nombre: string; lider_nombre: string; estado_gc: string };
 
-const fields = [
-  ['numero_ficha', 'Número de ficha', 'text'],
-  ['fecha_inicio', 'Fecha de inicio', 'date'],
-  ['capacidad', 'Capacidad aproximada', 'number'],
-  ['cantidad_integrantes_aprox', 'Cantidad aproximada de integrantes', 'number'],
-  ['direccion_lugar', 'Dirección / lugar', 'text'],
-  ['referencia', 'Referencia', 'text'],
-  ['fecha_papel', 'Fecha de llenado', 'date'],
-  ['responsable_papel', 'Responsable', 'text'],
-] as const;
-
-export default function GroupCapture() {
+export default function GroupCapture({ context }: { context?: Pick<AuthMe, 'presbiterio_nombre' | 'sede_nombre'> }) {
+  const [paperNumber, setPaperNumber] = useState('');
   const [leader, setLeader] = useState<Leader | null>(null);
   const [tipo, setTipo] = useState('DNI');
   const [numero, setNumero] = useState('');
@@ -61,6 +52,7 @@ export default function GroupCapture() {
     const form = event.currentTarget;
     const data = new FormData(form);
     const record: Record<string, string | number | boolean> = { tipo_documento: tipo, numero_documento: numero };
+    if (paperNumber.trim()) record.numero_ficha = paperNumber.trim();
     for (const [name, value] of data) {
       if (typeof value !== 'string' || value.trim() === '') continue;
       if (name === 'capacidad' || name === 'cantidad_integrantes_aprox') {
@@ -85,6 +77,7 @@ export default function GroupCapture() {
       setNotice('Ficha de líder guardada con número de registro ' + result.ficha_id + '.');
       setLeader(null);
       setNumero('');
+      setPaperNumber('');
       setNombre('');
       setExiste('');
       setMatches(null);
@@ -103,6 +96,10 @@ export default function GroupCapture() {
       {error && <p className="notice warn" role="alert">{error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
       <form className="stack" onSubmit={(event) => void lookup(event)}>
+        <h3>1. Datos del líder</h3>
+        <label className="field">Número de ficha
+          <input value={paperNumber} onChange={(event) => setPaperNumber(event.target.value)} disabled={busy} />
+        </label>
         <label className="field">Tipo de documento
           <select value={tipo} disabled={busy} onChange={(event) => { setTipo(event.target.value); setLeader(null); }}>
             <option value="DNI">DNI</option><option value="CE">C.E.</option><option value="OTRO">Otro</option>
@@ -117,15 +114,21 @@ export default function GroupCapture() {
       {leader !== null && (
         <form className="stack" onSubmit={(event) => void save(event)}>
           <p>Líder: {[leader.nombres, leader.apellido_paterno, leader.apellido_materno].filter(Boolean).join(' ')}</p>
-          <label className="field">Nombre del grupo
-            <input name="nombre" maxLength={220} value={nombre} disabled={busy}
-              onChange={(event) => { setNombre(event.target.value); setMatches(null); }} />
-          </label>
+          <h3>2. Datos del Grupo Crecer</h3>
           <label className="field">¿El grupo ya existe?
             <select name="grupo_ya_existe" value={existe} disabled={busy}
               onChange={(event) => { setExiste(event.target.value); setMatches(null); }}>
               <option value="">Sin informar</option><option value="si">Sí</option><option value="no">No</option>
             </select>
+          </label>
+          <label className="field">Actualmente está
+            <select name="estado_gc" disabled={busy}><option value="">Sin informar</option><option value="ACTIVO">Activo</option>
+              <option value="EN_BAJA">En baja</option><option value="DADO_BAJA">Dado de baja</option>
+            </select>
+          </label>
+          <label className="field">Nombre del grupo
+            <input name="nombre" maxLength={220} value={nombre} disabled={busy}
+              onChange={(event) => { setNombre(event.target.value); setMatches(null); }} />
           </label>
           {existe === 'si' && (
             <div className="stack">
@@ -141,20 +144,25 @@ export default function GroupCapture() {
               <option value="MUJERES">Mujeres</option><option value="MATRIMONIOS">Matrimonios</option><option value="MIXTO">Mixto</option>
             </select>
           </label>
-          <label className="field">Estado
-            <select name="estado_gc" disabled={busy}><option value="">Sin informar</option><option value="ACTIVO">Activo</option>
-              <option value="EN_BAJA">En baja</option><option value="DADO_BAJA">Dado de baja</option>
-            </select>
+          {context && <p>Presbiterio: <strong>{context.presbiterio_nombre}</strong> · Sede: <strong>{context.sede_nombre}</strong>. Se registran desde tu sesión.</p>}
+          <label className="field">Fecha de inicio<input name="fecha_inicio" type="date" disabled={busy} /></label>
+          <label className="field">Capacidad aproximada<input name="capacidad" type="number" min={0} disabled={busy} /></label>
+          <h3>3. Lugar habitual de reunión</h3>
+          <label className="field">Dirección / lugar<input name="direccion_lugar" disabled={busy} /></label>
+          <label className="field">Referencia<input name="referencia" disabled={busy} /></label>
+          <h3>4. Integrantes</h3>
+          <label className="field">Cantidad aproximada de integrantes
+            <input name="cantidad_integrantes_aprox" type="number" min={0} disabled={busy} />
           </label>
-          {fields.map(([field, label, type]) => <label className="field" key={field}>{label}
-            <input name={field} type={type} min={type === 'number' ? 0 : undefined} disabled={busy} />
-          </label>)}
           <label className="field">¿Es grupo de matrimonios?
             <select name="es_matrimonios" disabled={busy}>
               <option value="">Sin informar</option><option value="si">Sí</option><option value="no">No</option>
             </select>
           </label>
+          <h3>5. Observaciones</h3>
           <label className="field">Observaciones<textarea name="observaciones" disabled={busy} /></label>
+          <label className="field">Fecha de llenado<input name="fecha_papel" type="date" disabled={busy} /></label>
+          <label className="field">Responsable<input name="responsable_papel" disabled={busy} /></label>
           <button type="submit" className="btn primary" disabled={busy || (existe === 'si' && matches === null)}>Guardar ficha de líder</button>
         </form>
       )}

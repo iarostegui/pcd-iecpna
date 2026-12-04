@@ -35,7 +35,8 @@ type PersonaPage = { pagina: number; tamano: number; total: number; items: Array
 }> };
 
 const groups: { title: string; fields: { key: Field; label: string; type?: string }[] }[] = [
-  { title: 'Identificación', fields: [
+  { title: '1. Datos personales', fields: [
+    { key: 'numero_ficha', label: 'Número de ficha (opcional)' },
     { key: 'tipo_documento', label: 'Tipo de documento' },
     { key: 'numero_documento', label: 'Número de documento (conservar ceros)' },
     { key: 'nombres', label: 'Nombres' },
@@ -45,30 +46,31 @@ const groups: { title: string; fields: { key: Field; label: string; type?: strin
     { key: 'sexo_codigo', label: 'Sexo (código de ficha)' },
     { key: 'estado_civil_codigo', label: 'Estado civil (código de ficha)' },
   ] },
-  { title: 'Contacto y condición', fields: [
+  { title: '2. Contacto y dirección', fields: [
     { key: 'telefono', label: 'Teléfono' }, { key: 'correo', label: 'Correo electrónico', type: 'email' },
     { key: 'direccion', label: 'Dirección' },
+  ] },
+  { title: '3. Datos de la iglesia', fields: [
     { key: 'condicion_codigo', label: 'Condición (código)' },
     { key: 'fecha_condicion', label: 'Fecha de condición', type: 'date' },
   ] },
-  { title: 'Datos del formulario físico', fields: [
-    { key: 'numero_ficha', label: 'Número de ficha (opcional)' },
-    { key: 'fecha_papel', label: 'Fecha de papel', type: 'date' },
-    { key: 'responsable_papel', label: 'Responsable en papel' },
-    { key: 'observaciones', label: 'Observaciones' },
-  ] },
-  { title: 'Cónyuge — sección opcional', fields: [
+  { title: '4. Cónyuge — sección opcional', fields: [
     { key: 'conyuge_tipo_documento', label: 'Tipo documento del cónyuge' },
     { key: 'conyuge_numero_documento', label: 'Número documento del cónyuge' },
     { key: 'conyuge_nombres_apellidos', label: 'Nombres y apellidos' },
   ] },
-  { title: 'Responsabilidades — sección opcional', fields: [
+  { title: '5. Responsabilidad en la iglesia — sección opcional', fields: [
     { key: 'nombre_sede_pastoreada', label: 'Sede pastoreada' },
     { key: 'region_presbitero', label: 'Región del presbítero' },
     { key: 'descripcion', label: 'Descripción de responsabilidad' },
     { key: 'fecha_desde', label: 'Desde', type: 'date' },
     { key: 'otra_descripcion', label: 'Otra responsabilidad' },
     { key: 'otra_fecha_desde', label: 'Desde (otra)', type: 'date' },
+  ] },
+  { title: '6. Observaciones', fields: [
+    { key: 'observaciones', label: 'Observaciones' },
+    { key: 'fecha_papel', label: 'Fecha de papel', type: 'date' },
+    { key: 'responsable_papel', label: 'Responsable en papel' },
   ] },
 ];
 
@@ -137,6 +139,16 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
     idem.current = null;
   }
 
+  function indicator(field: keyof typeof bools, label: string) {
+    return (
+      <label className="capture-check">
+        <input type="checkbox" checked={bools[field]}
+          onChange={e => { setBools(old => ({ ...old, [field]: e.target.checked })); idem.current = null; }} />
+        {label}
+      </label>
+    );
+  }
+
   function buildPayload(): Record<string, unknown> {
     const payload: Record<string, unknown> = {};
     for (const [name, value] of Object.entries(form)) {
@@ -200,86 +212,71 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
     <section className="card" aria-labelledby="i02-capture-title">
       <h2 id="i02-capture-title">I02 · Captura de Persona y ficha</h2>
       <p className="muted">Datos exclusivamente sintéticos. Se conserva una ficha por fuente y la identidad documental confiable se reutiliza sin sobrescribirla.</p>
-      <p className="notice info">H-24: presbiterio, sede, nombres, ambos apellidos, tipo y número de documento y teléfono obligatorios. Los ubigeos se toman del archivo geográfico suministrado para digitación, sin acreditar corte INEI. C.E. se captura sin fusión automática. Solo datos sintéticos durante UAT.</p>
-      <p className="muted">Contexto de la ficha: <strong>{auth.presbiterio_nombre ?? `Presbiterio #${auth.presbiterio_id}`}</strong> · <strong>{auth.sede_nombre ?? 'Sede no seleccionada'}</strong>. Estos datos se registran desde la sesión.</p>
+
+
 
       <form onSubmit={e => void save(e)} className="capture-form">
         <p>Los campos marcados con * son obligatorios.</p>
-        <label>
-          Anexar a Persona existente (ID, opcional; requiere DNI concordante)
-          <input inputMode="numeric" value={personaAnexar} onChange={e => { setPersonaAnexar(e.target.value); idem.current = null; }} />
-        </label>
         {groups.map(group => (
           <fieldset key={group.title} className="capture-group">
             <legend>{group.title}</legend>
+            {group.title.startsWith('3.') && (
+              <p>Presbiterio: <strong>{auth.presbiterio_nombre ?? auth.presbiterio_id}</strong> · Sede: <strong>{auth.sede_nombre ?? auth.sede_id}</strong>. Se registran desde tu sesión.</p>
+            )}
             <div className="capture-grid">
               {group.fields.map(field => (
-                <label key={field.key}>
-                  <span>{field.label}{requiredFields.has(field.key) && <span className="required-mark" aria-hidden="true" />}</span>
-                  {field.key === 'tipo_documento' || field.key === 'conyuge_tipo_documento' ? (
-                    <select required={requiredFields.has(field.key)} value={form[field.key]} onChange={e => change(field.key, e.target.value)}>
-                      <option value="">{field.key === 'tipo_documento' ? 'Selecciona el tipo' : 'Sin documento'}</option>
-                      <option value="DNI">DNI</option><option value="CE">C.E.</option><option value="OTRO">OTRO</option>
-                    </select>
-                  ) : (['sexo_codigo', 'estado_civil_codigo', 'condicion_codigo'] as Field[]).includes(field.key) ? (
-                    <select value={form[field.key]} onChange={e => change(field.key, e.target.value)}>
-                      <option value="">Sin especificar</option>
-                      {catalogos.filter(item => item.categoria === ({
-                        sexo_codigo: 'SEXO', estado_civil_codigo: 'ESTADO_CIVIL',
-                        condicion_codigo: 'CONDICION',
-                      } as Record<string, string>)[field.key]).map(item => (
-                        <option key={item.codigo} value={item.codigo}>{item.etiqueta}</option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input required={requiredFields.has(field.key)} type={field.type ?? 'text'} value={form[field.key]}
-                      onChange={e => change(field.key, e.target.value)} />
-                  )}
-                </label>
+                <div key={field.key}>
+                  {field.key === 'nombre_sede_pastoreada' && indicator('es_pastor_sede', 'Es pastor de sede')}
+                  {field.key === 'region_presbitero' && indicator('es_presbitero', 'Es presbítero')}
+                  {field.key === 'descripcion' && indicator('tiene_responsabilidad', 'Tiene responsabilidad')}
+                  <label>
+                    <span>{field.label}{requiredFields.has(field.key) && <span className="required-mark" aria-hidden="true" />}</span>
+                    {field.key === 'tipo_documento' || field.key === 'conyuge_tipo_documento' ? (
+                      <select required={requiredFields.has(field.key)} value={form[field.key]} onChange={e => change(field.key, e.target.value)}>
+                        <option value="">{field.key === 'tipo_documento' ? 'Selecciona el tipo' : 'Sin documento'}</option>
+                        <option value="DNI">DNI</option><option value="CE">C.E.</option><option value="OTRO">OTRO</option>
+                      </select>
+                    ) : (['sexo_codigo', 'estado_civil_codigo', 'condicion_codigo'] as Field[]).includes(field.key) ? (
+                      <select value={form[field.key]} onChange={e => change(field.key, e.target.value)}>
+                        <option value="">Sin especificar</option>
+                        {catalogos.filter(item => item.categoria === ({
+                          sexo_codigo: 'SEXO', estado_civil_codigo: 'ESTADO_CIVIL',
+                          condicion_codigo: 'CONDICION',
+                        } as Record<string, string>)[field.key]).map(item => (
+                          <option key={item.codigo} value={item.codigo}>{item.etiqueta}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input required={requiredFields.has(field.key)} type={field.type ?? 'text'} value={form[field.key]}
+                        onChange={e => change(field.key, e.target.value)} />
+                    )}
+                  </label>
+                </div>
               ))}
+              {group.title.startsWith('2.') && (
+                <>
+                  {ubigeos.length === 0 && <p className="muted">Catálogo geográfico aún no cargado. Deja la ubicación sin seleccionar.</p>}
+                  {([
+                    ['ubigeo_dpto_codigo', 'Departamento', ubigeos],
+                    ['ubigeo_prov_codigo', 'Provincia', provincias],
+                    ['ubigeo_dist_codigo', 'Distrito', distritos],
+                  ] as const).map(([field, label, values]) => (
+                    <label key={field}>{label}
+                      <select value={form[field]} onChange={e => change(field, e.target.value)}>
+                        <option value="">Sin especificar</option>
+                        {values.map(value => <option key={value.codigo} value={value.codigo}>{value.nombre}</option>)}
+                      </select>
+                    </label>
+                  ))}
+                </>
+              )}
             </div>
           </fieldset>
         ))}
 
         <fieldset className="capture-group">
-          <legend>Ubicación geográfica — referencia entregada para digitación</legend>
-          {ubigeos.length === 0 && <p className="muted">Catálogo geográfico aún no cargado. Deja la ubicación sin seleccionar.</p>}
-          <div className="capture-grid">
-            {([
-              ['ubigeo_dpto_codigo', 'Departamento', ubigeos],
-              ['ubigeo_prov_codigo', 'Provincia', provincias],
-              ['ubigeo_dist_codigo', 'Distrito', distritos],
-            ] as const).map(([field, label, values]) => (
-              <label key={field}>{label}
-                <select value={form[field]} onChange={e => change(field, e.target.value)}>
-                  <option value="">Sin especificar</option>
-                  {values.map(value => <option key={value.codigo} value={value.codigo}>{value.nombre}</option>)}
-                </select>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <fieldset className="capture-group">
-          <legend>Indicadores del papel</legend>
-          <div className="capture-grid">
-            {([
-              ['es_lider_gc_intencion', 'Intención de liderar Grupo Crecer'],
-              ['es_pastor_sede', 'Es pastor de sede'],
-              ['es_presbitero', 'Es presbítero'],
-              ['tiene_responsabilidad', 'Tiene responsabilidad'],
-            ] as const).map(([field, label]) => (
-              <label key={field} className="capture-check">
-                <input type="checkbox" checked={bools[field]}
-                  onChange={e => { setBools(old => ({ ...old, [field]: e.target.checked })); idem.current = null; }} />
-                {label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <fieldset className="capture-group">
           <legend>Control de digitalización (marcas del formulario físico)</legend>
+          {indicator('es_lider_gc_intencion', 'Intención de liderar Grupo Crecer')}
           <p className="muted">Transcribir únicamente lo que esté marcado en el papel. No constituye una validación institucional del PCD.</p>
           <div className="capture-grid">
             {([
@@ -301,6 +298,11 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
             ))}
           </div>
         </fieldset>
+
+        <label>
+          Anexar a Persona existente (ID, opcional; requiere DNI concordante)
+          <input inputMode="numeric" value={personaAnexar} onChange={e => { setPersonaAnexar(e.target.value); idem.current = null; }} />
+        </label>
 
         {error && <p role="alert" className="notice warn">{error}</p>}
         {saved && <p className="muted">Para evitar registros duplicados, pulsa «Nueva captura» antes de registrar otra ficha.</p>}\n        {saved && <p role="status" className="notice info">
