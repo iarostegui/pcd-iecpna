@@ -498,6 +498,7 @@ run_check($results, 'S-07', 'Seguridad', 'Sin PII real ni dumps versionados', st
     $allowed = [
         'database/migrations/001_initial.sql',
         'database/migrations/002_cr001_expand.sql',
+        'database/migrations/003_ficha_sesion_origen.sql',
         'database/seeds/002_catalogos_calidad.sql',
         'database/seeds/003_cr001_organizacion.sql',
         'openspec/changes/2026-12-03-cr-001-sedes/sedes-iniciales.csv',
