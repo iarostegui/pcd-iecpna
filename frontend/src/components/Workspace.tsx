@@ -159,6 +159,9 @@ export default function Workspace({ auth, gpsState, notice, onOpenContext, onLog
           <div>
             <dt>Ubicación de sesión</dt>
             <dd>{gpsState === null ? 'No solicitada' : GEO_LABEL[gpsState]}</dd>
+            {globalThis.isSecureContext === false && gpsState !== 'OK' && (
+              <dd>El navegador requiere HTTPS para solicitar la ubicación.</dd>
+            )}
           </div>
         </dl>
         <p className="muted small">

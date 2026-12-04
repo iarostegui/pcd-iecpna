@@ -10,7 +10,7 @@ export function requestLocationOnce(): Promise<LocationPayload> {
   const unavailable: LocationPayload = { estado: 'NO_DISPONIBLE', latitud: null, longitud: null, precision_m: null, capturada_en: capturadaEn };
   const failure: LocationPayload = { estado: 'ERROR', latitud: null, longitud: null, precision_m: null, capturada_en: capturadaEn };
 
-  if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+  if (globalThis.isSecureContext === false || typeof navigator === 'undefined' || !navigator.geolocation) {
     return Promise.resolve(unavailable);
   }
 
