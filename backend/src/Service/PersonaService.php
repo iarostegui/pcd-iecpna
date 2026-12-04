@@ -30,7 +30,7 @@ final class PersonaService
     /** @param array<string,mixed> $payload
      * @return array{status:int,body:array<string,mixed>}
      */
-    public function create(SessionContext $context, array $payload, ?string $idempotencyKey, ?int $attachPersonaId = null, int $attempt = 0): array
+    public function create(SessionContext $context, array $payload, ?string $idempotencyKey, ?int $attachPersonaId = null, int $attempt = 0, bool $independentDni = false): array
     {
         if ($context->perfil === 'REPORTES') {
             throw new HttpException(403, 'forbidden', 'El perfil REPORTES no puede registrar fichas.');
@@ -44,6 +44,9 @@ final class PersonaService
         $key = trim($idempotencyKey);
         $data = PersonaInputValidator::normalize($payload);
         $hash = Json::hashPayload(['operation' => $attachPersonaId === null ? 'create' : 'attach:' . $attachPersonaId, 'data' => $data]);
+        if ($independentDni) {
+            $hash = Json::hashPayload(['operation' => 'registro', 'data' => $data]);
+        }
         $this->assertSede($context);
         $this->assertUbigeos($data['persona']);
 
@@ -60,6 +63,14 @@ final class PersonaService
             if ($attachPersonaId !== null) {
                 $personaId = $this->resolveAttach($attachPersonaId, $data);
                 $reused = true;
+            } elseif ($independentDni && ($data['persona']['tipo_documento'] ?? null) === 'DNI') {
+                $document = $this->allocateDni($data['numero_norm']);
+                $data['persona']['numero_documento'] = $document;
+                $data['persona']['numero_documento_norm'] = $document;
+                $personaId = $this->insertPersona($data['persona'], 'DNI:' . $document, $context->usuarioId);
+                if ($document !== $data['numero_norm']) {
+                    $data['advertencias'][] = 'DNI registrado como ' . $document . ' para revisión de coincidencias.';
+                }
             } elseif ($data['clave_identidad'] !== null) {
                 $found = $this->findByIdentity($data['clave_identidad']);
                 if ($found !== null) {
@@ -86,7 +97,11 @@ final class PersonaService
                 $personaId = $this->insertPersona($data['persona'], null, $context->usuarioId);
             }
 
-            $fichaId = $this->insertFicha($personaId, $context, $data);
+            $captured = $independentDni ? $data['persona'] : null;
+            if ($captured !== null) {
+                unset($captured['numero_documento_norm']);
+            }
+            $fichaId = $this->insertFicha($personaId, $context, $data, $captured);
             $body = [
                 'ficha_id' => $fichaId,
                 'persona_id' => $personaId,
@@ -101,10 +116,11 @@ final class PersonaService
             // InnoDB puede detectar un deadlock entre dos capturas de DNI aún
             // inexistente. Reintentar tras rollback abre una instantánea nueva.
             // Máximo dos reintentos, sin cambiar clave/payload ni crear dobles altas.
-            if (((string) $e->getCode() === '40001' || (int) ($e->errorInfo[1] ?? 0) === 1213)
+            if (((string) $e->getCode() === '40001' || (int) ($e->errorInfo[1] ?? 0) === 1213
+                    || ($independentDni && (int) ($e->errorInfo[1] ?? 0) === 1062))
                 && $attempt < 2) {
                 usleep(20000 * ($attempt + 1));
-                return $this->create($context, $payload, $idempotencyKey, $attachPersonaId, $attempt + 1);
+                return $this->create($context, $payload, $idempotencyKey, $attachPersonaId, $attempt + 1, $independentDni);
             }
             if ((string) $e->getCode() === '23000') {
                 // Clave idempotente disputada; releer después del rollback para
@@ -164,7 +180,7 @@ final class PersonaService
         $this->pdo->beginTransaction();
         try {
             $query = $this->pdo->prepare(
-                "SELECT created_by, version, observaciones, datos_fuente_json
+                "SELECT created_by, sede_id, version, observaciones, datos_fuente_json
                    FROM ficha WHERE id = ? AND tipo_ficha = 'PERSONA' FOR UPDATE"
             );
             $query->execute([$id]);
@@ -172,7 +188,8 @@ final class PersonaService
             if ($row === false) {
                 throw new HttpException(404, 'not_found', 'Ficha no encontrada.');
             }
-            if (!$this->mayEditFicha($context, (int) $row['created_by'])) {
+            if (!$this->mayEditFicha($context, (int) $row['created_by'])
+                || ($context->perfil === 'DIGITADOR' && $context->sedeId !== (int) $row['sede_id'])) {
                 throw new HttpException(403, 'forbidden', 'No tiene permiso para modificar esta ficha.');
             }
             if (Validation::requiredInt($payload, 'version') !== (int) $row['version']) {
@@ -262,10 +279,19 @@ final class PersonaService
         $documentType = Validation::optionalString($search, 'tipo_documento', 4);
         $document = Validation::optionalString($search, 'numero_documento', 60);
         if ($documentType !== null || $document !== null) {
-            $params[] = Validation::requiredEnum($search, 'tipo_documento', ['DNI', 'CE', 'OTRO']);
+            $type = Validation::requiredEnum($search, 'tipo_documento', ['DNI', 'CE', 'OTRO']);
+            $params[] = $type;
             $number = Validation::requiredString($search, 'numero_documento', 1, 60);
-            $params[] = mb_strtoupper(preg_replace('/\s+/u', '', $number) ?? $number, 'UTF-8');
-            $where .= ' AND p.tipo_documento = ? AND BINARY p.numero_documento_norm = BINARY ?';
+            $normalized = mb_strtoupper(preg_replace('/\s+/u', '', $number) ?? $number, 'UTF-8');
+            $where .= ' AND p.tipo_documento = ?';
+            if ($type === 'DNI' && preg_match('/^[0-9]{8}(?:\.[0-9]+)?$/D', $normalized) === 1) {
+                $base = substr($normalized, 0, 8);
+                $where .= ' AND (p.numero_documento_norm = ? OR p.numero_documento_norm LIKE ?)';
+                array_push($params, $base, $base . '.%');
+            } else {
+                $where .= ' AND BINARY p.numero_documento_norm = BINARY ?';
+                $params[] = $normalized;
+            }
         }
         $name = Validation::optionalString($search, 'nombre', 300);
         if ($name !== null) {
@@ -290,6 +316,77 @@ final class PersonaService
         $stmt->execute($params);
         return ['pagina' => $page, 'tamano' => $size, 'total' => $total,
             'items' => $stmt->fetchAll(PDO::FETCH_ASSOC)];
+    }
+
+    public function dniMatches(SessionContext $ctx, array $input): array
+    {
+        if ($ctx->sedeId === null) {
+            throw new HttpException(422, 'sede_required', 'Se requiere una sede de captura.');
+        }
+        $dni = Validation::requiredString($input, 'numero_documento', 8, 8);
+        if (preg_match('/^[0-9]{8}$/D', $dni) !== 1) {
+            throw Validation::invalid('numero_documento', 'El DNI debe contener exactamente ocho dígitos.');
+        }
+        $match = "p.tipo_documento = 'DNI' AND (p.numero_documento_norm = ? OR p.numero_documento_norm LIKE ?)";
+        $params = [$dni, $dni . '.%', $ctx->sedeId];
+        $local = $this->pdo->prepare("SELECT f.id AS ficha_id, p.numero_documento,
+                COALESCE(JSON_VALUE(f.persona_capturada_json, '$.nombres'), p.nombres) AS nombres,
+                COALESCE(JSON_VALUE(f.persona_capturada_json, '$.apellido_paterno'), p.apellido_paterno) AS apellido_paterno,
+                COALESCE(JSON_VALUE(f.persona_capturada_json, '$.apellido_materno'), p.apellido_materno) AS apellido_materno,
+                f.created_at, u.codigo AS digitador
+            FROM persona p JOIN ficha f ON f.persona_id = p.id
+                JOIN usuario u ON u.id = f.created_by
+            WHERE $match AND f.sede_id = ? AND f.tipo_ficha = 'PERSONA'
+            ORDER BY f.id DESC");
+        $local->execute($params);
+        $outside = $this->pdo->prepare("SELECT EXISTS(SELECT 1 FROM persona p
+            JOIN ficha f ON f.persona_id = p.id
+            WHERE $match AND f.sede_id <> ? AND f.tipo_ficha = 'PERSONA')");
+        $outside->execute($params);
+        return ['local' => $local->fetchAll(PDO::FETCH_ASSOC), 'otra_sede' => (bool) $outside->fetchColumn()];
+    }
+
+    public function prepareFichaCorrection(array $input, array $previous, int $author): array
+    {
+        $sameDocument = ($input['tipo_documento'] ?? null) === $previous['tipo_documento']
+            && ($input['numero_documento'] ?? null) === $previous['numero_documento'];
+        if ($sameDocument && $previous['tipo_documento'] === 'DNI') {
+            $input['numero_documento'] = substr($previous['numero_documento'], 0, 8);
+        }
+        $data = PersonaInputValidator::normalize($input);
+        $this->assertUbigeos($data['persona']);
+        $personaId = (int) $previous['persona_id'];
+        if (!$sameDocument) {
+            if ($data['clave_identidad'] !== null) {
+                $document = $this->allocateDni($data['numero_norm']);
+                $data['persona']['numero_documento'] = $document;
+                $data['persona']['numero_documento_norm'] = $document;
+                $data['clave_identidad'] = 'DNI:' . $document;
+            }
+            $personaId = $this->insertPersona($data['persona'], $data['clave_identidad'], $author);
+        } elseif ($previous['tipo_documento'] === 'DNI') {
+            $data['persona']['numero_documento'] = $previous['numero_documento'];
+        }
+        $data['persona_id'] = $personaId;
+        unset($data['persona']['numero_documento_norm']);
+        return $data;
+    }
+
+    private function allocateDni(string $base): string
+    {
+        $stmt = $this->pdo->prepare('SELECT clave_identidad FROM persona
+            WHERE clave_identidad = ? OR clave_identidad LIKE ? FOR UPDATE');
+        $key = 'DNI:' . $base;
+        $stmt->execute([$key, $key . '.%']);
+        $identities = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        if ($identities === []) {
+            return $base;
+        }
+        $highest = 0;
+        foreach ($identities as $identity) {
+            $highest = max($highest, (int) substr($identity, strlen($key) + 1));
+        }
+        return $base . '.' . ($highest + 1);
     }
 
     private function resolveAttach(int $id, array $data): int
@@ -329,20 +426,20 @@ final class PersonaService
         return (int) $this->pdo->lastInsertId();
     }
 
-    private function insertFicha(int $personaId, SessionContext $ctx, array $data): int
+    private function insertFicha(int $personaId, SessionContext $ctx, array $data, ?array $captured): int
     {
         $f = $data['ficha'];
         $stmt = $this->pdo->prepare(
             "INSERT INTO ficha (persona_id, presbiterio_id, sede_id, tipo_ficha,
                 numero_ficha, fecha_papel, responsable_papel, observaciones, control_papel,
-                datos_fuente_json, created_by)
-             VALUES (?, ?, ?, 'PERSONA', ?, ?, ?, ?, ?, ?, ?)"
+                datos_fuente_json, created_by, sesion_origen_id, persona_capturada_json)
+             VALUES (?, ?, ?, 'PERSONA', ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
         $stmt->execute([
             $personaId, $ctx->presbiterioId, $ctx->sedeId,
             $f['numero_ficha'] ?? null, $f['fecha_papel'] ?? null,
             $f['responsable_papel'] ?? null, $f['observaciones'] ?? null,
-            $f['control_papel'] ?? null, $data['datos_fuente'], $ctx->usuarioId,
+            $f['control_papel'] ?? null, $data['datos_fuente'], $ctx->usuarioId, $ctx->sesionId, $captured === null ? null : Json::encode($captured),
         ]);
         return (int) $this->pdo->lastInsertId();
     }

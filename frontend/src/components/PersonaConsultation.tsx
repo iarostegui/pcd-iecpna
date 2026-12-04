@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api/client';
 
 interface Item {
   ficha_id: number;
+  numero_documento?: string;
+  tipo_documento?: string;
   nombres: string;
   apellido_paterno: string;
   apellido_materno: string;
@@ -27,7 +29,7 @@ interface Detail {
   puede_editar: boolean;
 }
 
-export default function PersonaConsultation() {
+export default function PersonaConsultation({ initialFichaId }: { initialFichaId?: number } = {}) {
   const [page, setPage] = useState<Page | null>(null);
   const [filters, setFilters] = useState('');
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -64,7 +66,7 @@ export default function PersonaConsultation() {
     void load(1, query.toString());
   }
 
-  async function openDetail(id: number) {
+  const openDetail = useCallback(async (id: number) => {
     setBusy(true);
     setError(null);
     setDetail(null);
@@ -76,7 +78,9 @@ export default function PersonaConsultation() {
     } finally {
       setBusy(false);
     }
-  }
+  }, []);
+
+  useEffect(() => { if (initialFichaId !== undefined) void openDetail(initialFichaId); }, [initialFichaId, openDetail]);
 
   async function saveObservations(event: FormEvent<HTMLFormElement>, record: Detail) {
     event.preventDefault();
@@ -135,6 +139,10 @@ export default function PersonaConsultation() {
           <ul>
             {page.items.map((item) => (
               <li key={item.ficha_id}>
+                {item.numero_documento && <p>
+                  Documento {item.numero_documento}
+                  {item.tipo_documento === 'DNI' && /^[0-9]{8}\.[0-9]+$/.test(item.numero_documento) && ' · Coincidencia de DNI'}
+                </p>}
                 {[item.nombres, item.apellido_paterno, item.apellido_materno].filter(Boolean).join(' ')}
                 {' · Presbiterio '}{item.presbiterio_id}{' · Sede '}{item.sede_id}{' · Digitador '}{item.created_by}{' '}
                 <button type="button" disabled={busy} onClick={() => void openDetail(item.ficha_id)}>

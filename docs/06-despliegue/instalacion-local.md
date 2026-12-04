@@ -34,6 +34,57 @@ docker compose --env-file .env.local stop
 
 Si MySQL falla al inicializarse, revisa `docker compose --env-file .env.local logs db`. Para repetir una instalación limpia preservando el volumen anterior, usa un nombre de proyecto dedicado distinto con `COMPOSE_PROJECT_NAME` y un puerto local libre.
 
+## Actualizar una instalación existente a la migración 003
+
+Desde el clon local actualizado y con MySQL operativo, aplica primero la migración 003. Después reconstruye la aplicación. El volumen y las credenciales se conservan.
+
+```bash
+docker compose --env-file .env.local exec -T db sh -ec \
+  'MYSQL_PWD="$MYSQL_PASSWORD" mysql --show-warnings -u "$MYSQL_USER" "$MYSQL_DATABASE"' \
+  < database/migrations/003_ficha_sesion_origen.sql &&
+docker compose --env-file .env.local up -d --build --no-deps --wait app
+```
+
+Para verificar una ficha sintética desde DBeaver con acceso autorizado a la base, reemplaza el 76 por el número digital mostrado al guardar.
+
+```sql
+SELECT f.id AS numero_digital, u.codigo AS digitador, f.created_at,
+       f.sesion_origen_id, INET6_NTOA(s.ip_login) AS ip_ingreso,
+       s.geo_estado
+FROM ficha f
+JOIN usuario u ON u.id = f.created_by
+LEFT JOIN sesion s ON s.id = f.sesion_origen_id
+WHERE f.id = 76;
+```
+
+Las fichas anteriores a la migración tienen `sesion_origen_id` nulo. La IP corresponde al ingreso. El estado de ubicación depende de si estuvo disponible y se autorizó en la sesión.
+
 ## Verificar respaldo y restauración
 
 Con los contenedores iniciados y solo datos de prueba, ejecuta `bash scripts/local/verificar-respaldo.sh`. Comprueba la restauración comparando el SQL de una base independiente con el respaldo original. El script imprime el nombre de la base restaurada y guarda la copia con su huella SHA-256 en `backups/`. Conserva ambos para inspección. El respaldo contiene hashes de las cuentas sintéticas, por lo que debe mantenerse privado.
+
+## Activar la consulta operativa de fichas
+
+Aplica [la migración 004](../../database/migrations/004_ficha_operativa.sql) después de la 003 y antes de reconstruir la aplicación. La migración añade dos columnas opcionales para registrar la anulación y almacenar los datos particulares de cada ficha. Las fichas anteriores siguen activas y muestran los datos consolidados que existen para ellas.
+
+```bash
+docker compose --env-file .env.local exec -T db sh -ec \
+  'MYSQL_PWD="$MYSQL_PASSWORD" mysql --show-warnings -u "$MYSQL_USER" "$MYSQL_DATABASE"' \
+  < database/migrations/004_ficha_operativa.sql
+```
+
+Reconstruye el servicio `app` con la misma configuración de red usada en tu instalación. Si tienes acceso temporal por Wi‑Fi, conserva el archivo o bloque adicional de puertos al ejecutar `docker compose up`.
+
+
+## Actualizar ubicación y dirección de las sedes
+
+En una base local existente con el catálogo CR-001, aplica la ampliación y la carga en este orden. Ejecuta el cliente sin `--force` para que se detenga si los códigos o los nombres de sede no coinciden.
+
+```bash
+docker compose --env-file .env.local exec -T db sh -ec \
+  'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' \
+  < database/migrations/005_sede_datos_catalogo.sql &&
+docker compose --env-file .env.local exec -T db sh -ec \
+  'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' \
+  < database/seeds/004_cr001_datos_sede.sql
+```

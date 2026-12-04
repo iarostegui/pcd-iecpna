@@ -4,6 +4,9 @@
 
 | Archivo | Alcance | Estado |
 |---|---|---|
+| [005_sede_datos_catalogo.sql](005_sede_datos_catalogo.sql) | Añade provincia, distrito, departamento y dirección declarados por el padrón. | Aditiva y reejecutable. |
+| [004_ficha_operativa.sql](004_ficha_operativa.sql) | Estado de anulación y datos personales particulares de cada ficha. | Ampliación aditiva, reejecutable. |
+| [003_ficha_sesion_origen.sql](003_ficha_sesion_origen.sql) | Vincula las nuevas fichas con la sesión de alta. Reejecutable. Las fichas anteriores conservan NULL. | Validar en MySQL antes de actualizar. |
 | [002_cr001_expand.sql](002_cr001_expand.sql) | Añade UBIGEO de sede y asignación fija de sede por usuario durante la transición CR-001. | Pendiente de prueba MySQL. |
 | [001_initial.sql](001_initial.sql) | Esquema inicial propuesto de PCD: presbiterios, sedes, usuarios, sesiones, Personas, fichas, GC, criticidad, auditoría e idempotencia. | **Pendiente de ejecución y pruebas en MySQL/MariaDB**. |
 

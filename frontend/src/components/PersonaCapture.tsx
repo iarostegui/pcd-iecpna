@@ -1,3 +1,4 @@
+import type { EditableFicha } from './OperationalConsultation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api } from '../api/client';
 import type { AuthMe } from '../api/types';
@@ -6,11 +7,11 @@ type Field =
   | 'tipo_documento' | 'numero_documento' | 'nombres' | 'apellido_paterno'
   | 'apellido_materno' | 'fecha_nacimiento' | 'sexo_codigo' | 'estado_civil_codigo'
   | 'telefono' | 'correo' | 'direccion'
-  | 'condicion_codigo' | 'fecha_condicion' | 'numero_ficha' | 'fecha_papel'
-  | 'responsable_papel' | 'observaciones'
+  | 'condicion_codigo' | 'fecha_condicion'
+  | 'observaciones'
   | 'ubigeo_dpto_codigo' | 'ubigeo_prov_codigo' | 'ubigeo_dist_codigo'
   | 'conyuge_tipo_documento' | 'conyuge_numero_documento' | 'conyuge_nombres_apellidos'
-  | 'nombre_sede_pastoreada' | 'region_presbitero' | 'descripcion'
+  | 'descripcion'
   | 'fecha_desde' | 'otra_descripcion' | 'otra_fecha_desde';
 
 type RecordForm = Record<Field, string>;
@@ -19,13 +20,17 @@ const EMPTY: RecordForm = {
   tipo_documento: '', numero_documento: '', nombres: '', apellido_paterno: '',
   apellido_materno: '', fecha_nacimiento: '', sexo_codigo: '', estado_civil_codigo: '',
   telefono: '', correo: '', direccion: '',
-  condicion_codigo: '', fecha_condicion: '', numero_ficha: '', fecha_papel: '',
-  responsable_papel: '', observaciones: '',
+  condicion_codigo: '', fecha_condicion: '',
+  observaciones: '',
   ubigeo_dpto_codigo: '', ubigeo_prov_codigo: '', ubigeo_dist_codigo: '',
   conyuge_tipo_documento: '', conyuge_numero_documento: '', conyuge_nombres_apellidos: '',
-  nombre_sede_pastoreada: '', region_presbitero: '', descripcion: '',
+  descripcion: '',
   fecha_desde: '', otra_descripcion: '', otra_fecha_desde: '',
 };
+type DniMatch = { ficha_id: number; numero_documento: string; nombres: string | null;
+  apellido_paterno: string | null; apellido_materno: string | null; created_at: string; digitador: string };
+type DniMatches = { local: DniMatch[]; otra_sede: boolean };
+
 type Ubigeo = { codigo: string; nombre: string; padre_codigo: string | null; tipo: string };
 type Catalogo = { categoria: string; codigo: string; etiqueta: string; orden: number };
 type SaveResult = { ficha_id: number; persona_id: number; persona_reutilizada: boolean; advertencias?: string[] };
@@ -36,7 +41,6 @@ type PersonaPage = { pagina: number; tamano: number; total: number; items: Array
 
 const groups: { title: string; fields: { key: Field; label: string; type?: string }[] }[] = [
   { title: '1. Datos personales', fields: [
-    { key: 'numero_ficha', label: 'Número de ficha (opcional)' },
     { key: 'tipo_documento', label: 'Tipo de documento' },
     { key: 'numero_documento', label: 'Número de documento (conservar ceros)' },
     { key: 'nombres', label: 'Nombres' },
@@ -60,8 +64,6 @@ const groups: { title: string; fields: { key: Field; label: string; type?: strin
     { key: 'conyuge_nombres_apellidos', label: 'Nombres y apellidos' },
   ] },
   { title: '5. Responsabilidad en la iglesia — sección opcional', fields: [
-    { key: 'nombre_sede_pastoreada', label: 'Sede pastoreada' },
-    { key: 'region_presbitero', label: 'Región del presbítero' },
     { key: 'descripcion', label: 'Descripción de responsabilidad' },
     { key: 'fecha_desde', label: 'Desde', type: 'date' },
     { key: 'otra_descripcion', label: 'Otra responsabilidad' },
@@ -69,8 +71,6 @@ const groups: { title: string; fields: { key: Field; label: string; type?: strin
   ] },
   { title: '6. Observaciones', fields: [
     { key: 'observaciones', label: 'Observaciones' },
-    { key: 'fecha_papel', label: 'Fecha de papel', type: 'date' },
-    { key: 'responsable_papel', label: 'Responsable en papel' },
   ] },
 ];
 
@@ -80,8 +80,8 @@ const requiredFields = new Set<Field>([
 
 const uppercaseFields = new Set<Field>([
   'numero_documento', 'nombres', 'apellido_paterno', 'apellido_materno', 'direccion',
-  'numero_ficha', 'responsable_papel', 'observaciones', 'conyuge_numero_documento',
-  'conyuge_nombres_apellidos', 'nombre_sede_pastoreada', 'region_presbitero',
+  'observaciones', 'conyuge_numero_documento',
+  'conyuge_nombres_apellidos',
   'descripcion', 'otra_descripcion',
 ]);
 
@@ -90,14 +90,60 @@ function key(): string {
     `persona-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-export default function PersonaCapture({ auth }: { auth: AuthMe }) {
-  const [form, setForm] = useState<RecordForm>({ ...EMPTY });
-  const [bools, setBools] = useState({ es_lider_gc_intencion: false, es_pastor_sede: false, es_presbitero: false, tiene_responsabilidad: false });
+export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, edit }: { auth: AuthMe; edit?: EditableFicha; onOpenFicha?: (id: number) => void; onSaved?: (message: string) => void; onSaving?: (saving: boolean) => void }) {
+  const presbiterio = auth.presbiterio_nombre?.trim().toLocaleUpperCase('es-PE');
+  const department = presbiterio === 'LIMA' ? '15' : presbiterio === 'LA LIBERTAD' ? '13' : '';
+  const spouse = edit?.datos.conyuge as Record<string, unknown> | undefined;
+  const responsibilities = edit?.datos.responsabilidades as Record<string, unknown> | undefined;
+  const [form, setForm] = useState<RecordForm>(() => {
+    if (!edit) return { ...EMPTY, ubigeo_dpto_codigo: department };
+    const fields = { ...edit.persona, ...responsibilities, observaciones: edit.datos.observaciones,
+      conyuge_tipo_documento: spouse?.tipo_documento, conyuge_numero_documento: spouse?.numero_documento,
+      conyuge_nombres_apellidos: spouse?.nombres_apellidos };
+    return Object.fromEntries(Object.keys(EMPTY).map(field => [
+      field, String((fields as Record<string, unknown>)[field] ?? ''),
+    ])) as RecordForm;
+  });
+  const [matches, setMatches] = useState<DniMatches | null>(null);
+  const [lookupError, setLookupError] = useState(false);
+  const [startNew, setStartNew] = useState(false);
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const lookupSequence = useRef(0);
+  const unchangedDocument = edit && edit.persona.tipo_documento === form.tipo_documento
+    && edit.persona.numero_documento === form.numero_documento;
+  const dni = form.tipo_documento === 'DNI'
+    && (/^[0-9]{8}$/.test(form.numero_documento) || unchangedDocument)
+    ? form.numero_documento.slice(0, 8) : null;
+
+  async function verifyDni() {
+    if (!dni) return;
+    const sequence = ++lookupSequence.current;
+    setLookupBusy(true);
+    setLookupError(false);
+    setMatches(null);
+    setStartNew(false);
+    try {
+      const result = await api.post<DniMatches>('/personas/coincidencias-dni', { numero_documento: dni });
+      if (lookupSequence.current === sequence) {
+        setMatches({ ...result, local: result.local.filter(row => row.ficha_id !== edit?.ficha_id) });
+        setError(null);
+      }
+    } catch {
+      if (lookupSequence.current === sequence) setLookupError(true);
+    } finally {
+      if (lookupSequence.current === sequence) setLookupBusy(false);
+    }
+  }
+
+  const [bools, setBools] = useState({
+    es_lider_gc_intencion: Boolean(edit?.persona.es_lider_gc_intencion),
+    es_pastor_sede: Boolean(responsibilities?.es_pastor_sede),
+    es_presbitero: Boolean(responsibilities?.es_presbitero),
+    tiene_responsabilidad: Boolean(responsibilities?.tiene_responsabilidad),
+  });
   const [busy, setBusy] = useState(false);
-  const [control, setControl] = useState({ ficha_completa: false, falta_informacion: false, persona_validada: false });
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<SaveResult | null>(null);
-  const [personaAnexar, setPersonaAnexar] = useState('');
   const [ubigeos, setUbigeos] = useState<Ubigeo[]>([]);
   const [catalogos, setCatalogos] = useState<Catalogo[]>([]);
   const [provincias, setProvincias] = useState<Ubigeo[]>([]);
@@ -113,8 +159,8 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
   useEffect(() => {
     void api.get<Ubigeo[]>('/ubigeos?tipo=DEPARTAMENTO').then(setUbigeos).catch(() => setUbigeos([]));
     void api.get<Catalogo[]>('/catalogos').then(setCatalogos).catch(() => setCatalogos([]));
-    void loadRecent();
-  }, [loadRecent]);
+    if (!edit) void loadRecent();
+  }, [edit, loadRecent]);
 
   useEffect(() => {
     if (!form.ubigeo_dpto_codigo) { setProvincias([]); return; }
@@ -129,6 +175,13 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
   }, [form.ubigeo_prov_codigo]);
 
   function change(field: Field, value: string): void {
+    if (field === 'tipo_documento' || field === 'numero_documento') {
+      lookupSequence.current += 1;
+      setLookupBusy(false);
+      setMatches(null);
+      setLookupError(false);
+      setStartNew(false);
+    }
     setForm(current => ({
       ...current, [field]: uppercaseFields.has(field) ? value.toLocaleUpperCase('es-PE') : value,
       ...(field === 'ubigeo_dpto_codigo' ? { ubigeo_prov_codigo: '', ubigeo_dist_codigo: '' } : {}),
@@ -153,13 +206,12 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
     const payload: Record<string, unknown> = {};
     for (const [name, value] of Object.entries(form)) {
       if (value === '' || name.startsWith('conyuge_') || [
-        'nombre_sede_pastoreada', 'region_presbitero', 'descripcion', 'fecha_desde',
+        'descripcion', 'fecha_desde',
         'otra_descripcion', 'otra_fecha_desde',
       ].includes(name)) continue;
       payload[name] = value;
     }
     payload.es_lider_gc_intencion = bools.es_lider_gc_intencion;
-    if (Object.values(control).some(Boolean)) payload.control_papel = JSON.stringify(control);
     const conyuge = {
       tipo_documento: form.conyuge_tipo_documento || undefined,
       numero_documento: form.conyuge_numero_documento || undefined,
@@ -167,8 +219,8 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
     };
     if (Object.values(conyuge).some(Boolean)) payload.conyuge = conyuge;
     const responsabilidades = {
-      es_pastor_sede: bools.es_pastor_sede, nombre_sede_pastoreada: form.nombre_sede_pastoreada || undefined,
-      es_presbitero: bools.es_presbitero, region_presbitero: form.region_presbitero || undefined,
+      es_pastor_sede: bools.es_pastor_sede,
+      es_presbitero: bools.es_presbitero,
       tiene_responsabilidad: bools.tiene_responsabilidad, descripcion: form.descripcion || undefined,
       fecha_desde: form.fecha_desde || undefined, otra_descripcion: form.otra_descripcion || undefined,
       otra_fecha_desde: form.otra_fecha_desde || undefined,
@@ -182,52 +234,66 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
   async function save(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     if (busy || saved || auth.perfil === 'REPORTES') return;
+    if (form.tipo_documento === 'DNI') {
+      if (!dni) { setError('El DNI debe tener ocho dígitos.'); return; }
+      if (!matches) { setError('Completa la verificación del DNI antes de guardar.'); return; }
+      if (matches.local.length > 0 && !unchangedDocument && !startNew) { setError('Selecciona qué hacer con la coincidencia de DNI.'); return; }
+    }
+    if (onSaved && !window.confirm('¿Confirmas que deseas guardar esta ficha?')) return;
+    onSaving?.(true);
     setBusy(true);
     setError(null);
     try {
-      const id = personaAnexar.trim();
-      if (id && (!/^\d+$/.test(id) || Number(id) <= 0)) {
-        setError('El ID de Persona existente debe ser numérico.'); return;
+      if (edit) {
+        await api.patch(`/fichas/operativas/${edit.ficha_id}`, { ...buildPayload(), version: edit.version });
+        onSaved?.(`Ficha #${edit.ficha_id} actualizada.`);
+        return;
       }
       idem.current ??= key();
-      const path = id ? `/personas/${id}/fichas` : '/personas';
-      const response = await api.post<SaveResult>(path, buildPayload(), { 'Idempotency-Key': idem.current });
-      setSaved(response);
+      const response = await api.post<SaveResult>('/personas/registro', buildPayload(), { 'Idempotency-Key': idem.current });
       idem.current = null;
+      if (onSaved) {
+        const identity = response.persona_reutilizada ? 'Se reutilizó la identidad existente.' : 'Nueva Persona.';
+        onSaved([`Ficha #${response.ficha_id} registrada. Persona #${response.persona_id}.`, identity, ...response.advertencias ?? []].join(' '));
+        return;
+      }
+      setSaved(response);
       await loadRecent();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'No fue posible guardar la ficha.');
     } finally {
+      onSaving?.(false);
       setBusy(false);
     }
   }
 
   function reset(): void {
-    setForm({ ...EMPTY }); setBools({ es_lider_gc_intencion: false, es_pastor_sede: false, es_presbitero: false, tiene_responsabilidad: false });
-    setControl({ ficha_completa: false, falta_informacion: false, persona_validada: false });
-    setPersonaAnexar(''); setError(null); setSaved(null); idem.current = null;
+    setForm({ ...EMPTY, ubigeo_dpto_codigo: department }); setBools({ es_lider_gc_intencion: false, es_pastor_sede: false, es_presbitero: false, tiene_responsabilidad: false });
+    setMatches(null); setLookupError(false); setStartNew(false); setError(null); setSaved(null); idem.current = null;
   }
 
   return (
     <section className="card" aria-labelledby="i02-capture-title">
-      <h2 id="i02-capture-title">I02 · Captura de Persona y ficha</h2>
-      <p className="muted">Datos exclusivamente sintéticos. Se conserva una ficha por fuente y la identidad documental confiable se reutiliza sin sobrescribirla.</p>
+      <h2 id="i02-capture-title">{edit ? `Editar ficha #${edit.ficha_id} · Persona` : 'I02 · Captura de Persona y ficha'}</h2>
+      <p className="muted">Ingresa los datos de la persona.</p>
 
 
 
-      <form onSubmit={e => void save(e)} className="capture-form">
+      <form onSubmit={e => void save(e)} className="capture-form" onInvalid={event => {
+        if ((event.target as HTMLInputElement).validity.valueMissing) setError('Completa los campos obligatorios marcados con *.');
+      }}>
         <p>Los campos marcados con * son obligatorios.</p>
         {groups.map(group => (
           <fieldset key={group.title} className="capture-group">
             <legend>{group.title}</legend>
-            {group.title.startsWith('3.') && (
-              <p>Presbiterio: <strong>{auth.presbiterio_nombre ?? auth.presbiterio_id}</strong> · Sede: <strong>{auth.sede_nombre ?? auth.sede_id}</strong>. Se registran desde tu sesión.</p>
-            )}
             <div className="capture-grid">
+              {group.title.startsWith('5.') && <div className="stack">
+                {indicator('es_pastor_sede', 'Pastor de Sede')}
+                {indicator('es_lider_gc_intencion', 'Líder de Grupo Crecer')}
+                {indicator('es_presbitero', 'Es presbítero')}
+              </div>}
               {group.fields.map(field => (
                 <div key={field.key}>
-                  {field.key === 'nombre_sede_pastoreada' && indicator('es_pastor_sede', 'Es pastor de sede')}
-                  {field.key === 'region_presbitero' && indicator('es_presbitero', 'Es presbítero')}
                   {field.key === 'descripcion' && indicator('tiene_responsabilidad', 'Tiene responsabilidad')}
                   <label>
                     <span>{field.label}{requiredFields.has(field.key) && <span className="required-mark" aria-hidden="true" />}</span>
@@ -251,6 +317,29 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
                         onChange={e => change(field.key, e.target.value)} />
                     )}
                   </label>
+                  {field.key === 'numero_documento' && dni && (
+                    <div className="stack" aria-live="polite">
+                      <button className="btn soft" type="button" disabled={lookupBusy || busy}
+                        onClick={() => void verifyDni()}>{lookupBusy ? 'Verificando DNI…' : 'Verificar DNI'}</button>
+                      {lookupError && <p role="alert">No se pudo verificar el DNI. Vuelve a intentarlo.</p>}
+                      {matches && matches.local.length === 0 && !matches.otra_sede && <p>DNI verificado. No se encontraron coincidencias.</p>}
+                      {matches?.otra_sede && <p className="notice info">Este DNI también figura en otra sede.</p>}
+                      {matches && matches.local.length > 0 && <>
+                        <p>Hay fichas con este DNI en tu sede.</p>
+                        <ul>{matches.local.map(match => <li key={match.ficha_id}>
+                          {match.numero_documento} · {[match.nombres, match.apellido_paterno, match.apellido_materno].filter(Boolean).join(' ')}
+                          <br />{match.created_at} · {match.digitador}
+                          {onOpenFicha && <button className="btn soft" type="button"
+                            onClick={() => onOpenFicha(match.ficha_id)}>Abrir ficha #{match.ficha_id}</button>}
+                        </li>)}</ul>
+                        {!unchangedDocument && <button className="btn soft" type="button" aria-pressed={startNew}
+                          onClick={() => { setStartNew(true); setError(null); }}>
+                          {edit ? 'Continuar con la corrección' : 'Registrar nueva ficha'}
+                        </button>}
+                        {startNew && <p>El sistema asignará un sufijo al DNI al guardar.</p>}
+                      </>}
+                    </div>
+                  )}
                 </div>
               ))}
               {group.title.startsWith('2.') && (
@@ -274,45 +363,16 @@ export default function PersonaCapture({ auth }: { auth: AuthMe }) {
           </fieldset>
         ))}
 
-        <fieldset className="capture-group">
-          <legend>Control de digitalización (marcas del formulario físico)</legend>
-          {indicator('es_lider_gc_intencion', 'Intención de liderar Grupo Crecer')}
-          <p className="muted">Transcribir únicamente lo que esté marcado en el papel. No constituye una validación institucional del PCD.</p>
-          <div className="capture-grid">
-            {([
-              ['ficha_completa', 'Ficha completa'],
-              ['falta_informacion', 'Falta información'],
-              ['persona_validada', 'Persona validada en papel'],
-            ] as const).map(([field, label]) => (
-              <label key={field} className="capture-check">
-                <input type="checkbox" checked={control[field]} onChange={e => {
-                  setControl(old => ({
-                    ...old, [field]: e.target.checked,
-                    ...(e.target.checked && field === 'ficha_completa' ? { falta_informacion: false } : {}),
-                    ...(e.target.checked && field === 'falta_informacion' ? { ficha_completa: false } : {}),
-                  }));
-                  idem.current = null;
-                }} />
-                {label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <label>
-          Anexar a Persona existente (ID, opcional; requiere DNI concordante)
-          <input inputMode="numeric" value={personaAnexar} onChange={e => { setPersonaAnexar(e.target.value); idem.current = null; }} />
-        </label>
-
         {error && <p role="alert" className="notice warn">{error}</p>}
-        {saved && <p className="muted">Para evitar registros duplicados, pulsa «Nueva captura» antes de registrar otra ficha.</p>}\n        {saved && <p role="status" className="notice info">
+        {saved && <p className="muted">Para evitar registros duplicados, pulsa «Nueva captura» antes de registrar otra ficha.</p>}
+        {saved && <p role="status" className="notice info">
           Ficha #{saved.ficha_id} registrada. Persona #{saved.persona_id}.
           {saved.persona_reutilizada ? ' Se reutilizó la identidad existente.' : ' Nueva Persona.'}
           {saved.advertencias?.length ? ` ${saved.advertencias.join(' ')}` : ''}
         </p>}
         <div className="row">
-          <button className="btn primary" type="submit" disabled={busy || Boolean(saved) || auth.sede_id === null || auth.perfil === 'REPORTES'}>{busy ? 'Guardando…' : saved ? 'Ficha registrada' : 'Registrar ficha'}</button>
-          <button className="btn soft" type="button" onClick={reset} disabled={busy}>Nueva captura</button>
+          <button className="btn primary" type="submit" disabled={busy || Boolean(saved) || (!edit && auth.sede_id === null) || auth.perfil === 'REPORTES'}>{busy ? 'Guardando…' : saved ? 'Ficha registrada' : edit ? 'Guardar cambios' : 'Registrar ficha'}</button>
+          {!onSaved && <button className="btn soft" type="button" onClick={reset} disabled={busy}>Nueva captura</button>}
         </div>
       </form>
       {recent && <aside className="capture-recent">

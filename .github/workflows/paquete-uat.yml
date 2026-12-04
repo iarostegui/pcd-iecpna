@@ -49,13 +49,15 @@ jobs:
           mkdir -p build/pcd-uat/backend
           mkdir -p build/pcd-uat/database
           cp -a frontend/dist/. build/pcd-uat/public-frontend/
+          cp scripts/hosting/pcd-api.php build/pcd-uat/public-frontend/
+          cp scripts/hosting/htaccess-uat build/pcd-uat/public-frontend/.htaccess
           cp -a backend/public backend/src backend/vendor build/pcd-uat/backend/
-          cp database/migrations/{001_initial,002_cr001_expand}.sql database/seeds/003_cr001_organizacion.sql build/pcd-uat/database/
+          cp database/migrations/{001_initial,002_cr001_expand,003_ficha_sesion_origen,004_ficha_operativa,005_sede_datos_catalogo}.sql database/seeds/{003_cr001_organizacion,004_cr001_datos_sede}.sql build/pcd-uat/database/
           sed -n '/^INSERT IGNORE INTO catalogo /,$p' database/seeds/002_catalogos_calidad.sql > build/pcd-uat/database/002_calidad_sin_organizacion.sql
           test -s build/pcd-uat/database/002_calidad_sin_organizacion.sql
           mkdir -p build/pcd-uat/scripts/i02
           cp scripts/bootstrap-provision.php build/pcd-uat/scripts/
-          cp backend/.env.example build/pcd-uat/backend/
+          cp scripts/hosting/env-uat.example build/pcd-uat/backend/.env.example
           mkdir -p build/pcd-uat/database/referencias/ubigeo-20261104
           cp database/referencias/ubigeo-20261104/parte-{01,02,03}.b64 build/pcd-uat/database/referencias/ubigeo-20261104/
           # Catalogo geográfico reproducible y sin PII; restaurar y comprobar SHA antes de importar en MySQL de UAT.
@@ -73,9 +75,36 @@ jobs:
             echo 'ERROR: archivo secreto o dump no permitido en paquete' >&2
             exit 1
           fi
-          (cd build/pcd-uat && find . -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
+          (
+            cd build/pcd-uat
+            find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+            sha256sum -c SHA256SUMS.txt --quiet
+          )
           (cd build && zip -qr pcd-uat.zip pcd-uat)
+          unzip -tq build/pcd-uat.zip
           sha256sum build/pcd-uat.zip
+
+      - name: Verificar la versión empaquetada y su entrada HTTP
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -l build/pcd-uat/public-frontend/pcd-api.php
+          cat > "$RUNNER_TEMP/pcd-package-router.php" <<'PHP'
+          <?php
+          if (str_starts_with($_SERVER['REQUEST_URI'], '/api/v1/')) {
+              require getcwd() . '/build/pcd-uat/public-frontend/pcd-api.php';
+              return true;
+          }
+          return false;
+          PHP
+          php -S 127.0.0.1:9081 -t build/pcd-uat/public-frontend "$RUNNER_TEMP/pcd-package-router.php" > "$RUNNER_TEMP/pcd-package.log" 2>&1 &
+          trap 'kill "$!"' EXIT
+          curl -fsS --retry 8 --retry-connrefused http://127.0.0.1:9081/ -o "$RUNNER_TEMP/pcd-index.html"
+          grep -F '<div id="root"></div>' "$RUNNER_TEMP/pcd-index.html"
+          curl -fsS http://127.0.0.1:9081/api/v1/health | jq -e '.ok == true and .service == "pcd-api"'
+          for private in backend/.env.example database/001_initial.sql scripts/bootstrap-provision.php; do
+            test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:9081/$private")" = 404
+          done
 
       - name: Entregar paquete para inspección, sin publicación remota
         uses: actions/upload-artifact@v4

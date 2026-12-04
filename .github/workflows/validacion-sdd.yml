@@ -71,6 +71,8 @@ jobs:
           sudo apt-get install -y -qq mysql-client
           mysql -h127.0.0.1 -uroot -proot -e "CREATE DATABASE IF NOT EXISTS pcd_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
           mysql -h127.0.0.1 -uroot -proot pcd_test < database/migrations/001_initial.sql
+          mysql -h127.0.0.1 -uroot -proot pcd_test < database/migrations/003_ficha_sesion_origen.sql
+          mysql -h127.0.0.1 -uroot -proot pcd_test < database/migrations/004_ficha_operativa.sql
           mysql -h127.0.0.1 -uroot -proot pcd_test < database/seeds/002_catalogos_calidad.sql
 
       - name: Aprovisionamiento UAT (primera ejecución)
@@ -146,10 +148,27 @@ jobs:
           mysql -h127.0.0.1 -uroot -proot -e 'CREATE DATABASE pcd_cr001_test'
           mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/001_initial.sql
           mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/002_cr001_expand.sql
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/003_ficha_sesion_origen.sql
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/004_ficha_operativa.sql
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/003_ficha_sesion_origen.sql
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/004_ficha_operativa.sql
           mysql -h127.0.0.1 -uroot -proot -e 'INSERT INTO pcd_cr001_test.ubigeo SELECT * FROM pcd_test.ubigeo ORDER BY CHAR_LENGTH(codigo), codigo'
+          export MYSQL_PWD=root
+          mysql_cr001=(mysql -h127.0.0.1 -uroot -N pcd_cr001_test)
           for intento in 1 2; do
-            mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/seeds/003_cr001_organizacion.sql
+            "${mysql_cr001[@]}" < database/migrations/005_sede_datos_catalogo.sql
+            "${mysql_cr001[@]}" < database/seeds/003_cr001_organizacion.sql
           done
+          matriz="SELECT id, codigo, nombre, padre_id, ubigeo_codigo, activo, referencia FROM organizacion ORDER BY id"
+          "${mysql_cr001[@]}" -e "$matriz" > /tmp/cr001-identidad-antes.txt
+          for intento in 1 2; do
+            "${mysql_cr001[@]}" < database/seeds/004_cr001_datos_sede.sql
+          done
+          "${mysql_cr001[@]}" -e "$matriz" | diff - /tmp/cr001-identidad-antes.txt
+          test "$("${mysql_cr001[@]}" -e "SELECT COUNT(*) FROM organizacion WHERE departamento_catalogo IS NOT NULL")" = 35
+          test "$("${mysql_cr001[@]}" -e "SELECT distrito_catalogo FROM organizacion WHERE codigo = 'LAL-S023'")" = "El Porvenir"
+          test "$("${mysql_cr001[@]}" -e "SELECT departamento_catalogo IS NULL FROM organizacion WHERE codigo = 'NAC-S021' AND nombre = 'CHIMBOTE'")" = 1
+          unset MYSQL_PWD
           mysql -h127.0.0.1 -uroot -proot pcd_cr001_test -N -e "SELECT CONCAT(p.codigo, ':', COUNT(s.id)) FROM organizacion p JOIN organizacion s ON s.padre_id = p.id JOIN ubigeo u ON u.codigo = s.ubigeo_codigo WHERE p.tipo = 'PRESBITERIO' AND s.tipo = 'SEDE' GROUP BY p.codigo ORDER BY p.codigo" > /tmp/cr001-catalogo.txt
           printf '%s\n' LAL:14 LIM:17 NAC:5 | diff - /tmp/cr001-catalogo.txt
           for intento in 1 2; do

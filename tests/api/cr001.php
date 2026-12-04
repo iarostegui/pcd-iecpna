@@ -98,13 +98,59 @@ expectStatus(409, fn () => $groups->create($digitador, $homonym['body']['persona
 $before = $persona->detail($otherDigitador, $personId);
 $saved = $groups->create($digitador, $personId, $gc, $key . '-gc');
 check($before === $persona->detail($otherDigitador, $personId), 'I03-03 conserva Persona ajena');
-$stmt = $pdo->prepare('SELECT capacidad, cantidad_integrantes_aprox, f.sede_id, f.created_by
+$stmt = $pdo->prepare('SELECT capacidad, cantidad_integrantes_aprox, f.sede_id, f.created_by, f.sesion_origen_id
     FROM grupo_crecer g JOIN ficha f ON f.id=g.ficha_id WHERE g.id=?');
 $stmt->execute([$saved['grupo_id']]);
 $record = $stmt->fetch();
 check((int) $record['capacidad'] === 12 && (int) $record['cantidad_integrantes_aprox'] === 4, 'I03-05 conserva ambos conteos');
 check((int) $record['sede_id'] === $fixed && (int) $record['created_by'] === $digitador->usuarioId, 'I03-06 sede y actor de la sesión');
+check((int) $record['sesion_origen_id'] === $digitador->sesionId, 'I03-AUD sesión exacta del alta GC');
 $match = $groups->existingGroups($digitador, 'Grupo sintético');
 check(count($match) === 1 && (int) $match[0]['lider_persona_id'] === $personId
     && $match[0]['lider_nombre'] === 'Líder sintético Prueba UAT', 'I03-04 muestra grupo y líder');
 check($groups->create($digitador, $personId, $gc, $key . '-gc') == $saved, 'I03 reintento idempotente');
+
+$operation = new Pcd\Service\FichaService($pdo);
+$fichaGc = $saved['ficha_id'];
+$fichaPerson = $person['body']['ficha_id'];
+$today = $operation->list($digitador, [], false);
+check(array_column($today['items'], 'ficha_id') === [$fichaGc], 'CONSULTA-01 solo fichas propias de hoy');
+$search = $operation->list($digitador, ['dni' => '00000041'], true);
+check(count($search['items']) === 2 && !$operation->detail($digitador, $fichaPerson)['puede_editar'],
+    'CONSULTA-02 fichas ajenas de la sede en solo lectura');
+expectStatus(403, fn () => $operation->modify($digitador, $fichaPerson, ['version' => 1], $key . '-denied', false),
+    'CONSULTA-03 bloquea edición ajena en el servidor');
+expectStatus(403, fn () => $operation->modify($otherDigitador, $fichaGc, ['version' => 1], $key . '-denied-gc', true),
+    'CONSULTA-04 bloquea anulación ajena');
+
+$sibling = $persona->create($otherDigitador, $document + $identity, $key . '-shared-person')['body'];
+$corrected = $operation->modify($otherDigitador, $fichaPerson, ['version' => 1, 'numero_documento' => '00000042']
+    + $document + $identity, $key . '-correct-person', false);
+check($corrected['persona']['numero_documento'] === '00000042.1'
+    && $operation->detail($digitador, $fichaGc)['persona_id'] === $personId
+    && $operation->detail($digitador, $fichaGc)['persona']['numero_documento'] === '00000041'
+    && $operation->detail($otherDigitador, $sibling['ficha_id'])['persona']['numero_documento'] === '00000041',
+    'CONSULTA-05 corrige DNI solo en la ficha editada y deja intactas las demás fichas');
+$edited = $operation->modify($digitador, $fichaGc,
+    ['version' => 1, 'persona_id' => $personId, 'observaciones' => 'Corrección sintética'] + $gc,
+    $key . '-edit-gc', false);
+check($edited['version'] === 2 && $edited['datos']['observaciones'] === 'Corrección sintética',
+    'CONSULTA-06 edita GC con su líder original');
+expectStatus(409, fn () => $operation->modify($digitador, $fichaGc, ['version' => 1], $key . '-stale', true),
+    'CONSULTA-07 la anulación valida la versión');
+$changedLeader = $operation->modify($digitador, $fichaGc,
+    ['version' => 2, 'persona_id' => $homonym['body']['persona_id'], 'numero_documento' => '00000042'] + $gc,
+    $key . '-change-leader', false);
+check($changedLeader['persona_id'] === $homonym['body']['persona_id'] && $changedLeader['version'] === 3
+    && $operation->detail($otherDigitador, $homonym['body']['ficha_id'])['version'] === 1,
+    'CONSULTA-07B cambia el vínculo sin modificar la ficha del nuevo líder');
+$operation->modify($digitador, $fichaGc, ['version' => 3], $key . '-annul', true);
+check($operation->list($digitador, [], false)['items'] === [] && $groups->existingGroups($digitador, 'Grupo sintético') === [],
+    'CONSULTA-08 la ficha anulada sale de la consulta y de coincidencias');
+$stmt = $pdo->prepare("SELECT f.anulada_at, a.usuario_id, a.sesion_id
+    FROM ficha f JOIN auditoria_evento a ON a.recurso_id = f.id AND a.recurso_tipo = 'FICHA'
+    WHERE f.id = ? AND a.accion = 'FICHA_ANULADA'");
+$stmt->execute([$fichaGc]);
+$annulled = $stmt->fetch();
+check($annulled && $annulled['anulada_at'] && (int) $annulled['usuario_id'] === $digitador->usuarioId
+    && (int) $annulled['sesion_id'] === $digitador->sesionId, 'CONSULTA-09 conserva fila y auditoría de anulación');

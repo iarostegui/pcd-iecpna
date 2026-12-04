@@ -1,3 +1,4 @@
+import { requestLocationOnce } from '../lib/geolocation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -102,6 +103,24 @@ describe('App I01', () => {
     await screen.findByRole('heading', { name: /ingresar al sistema/i });
 
     expect(screen.getByRole('status')).toHaveTextContent('La sesión expiró o fue revocada');
+  });
+
+  it('clasifica la ubicación por HTTP local como no disponible sin pedir permiso', async () => {
+    const getCurrentPosition = vi.fn();
+    const original = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
+    vi.stubGlobal('isSecureContext', false);
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } });
+
+    try {
+      await expect(requestLocationOnce()).resolves.toMatchObject({
+        estado: 'NO_DISPONIBLE', latitud: null, longitud: null,
+      });
+      expect(getCurrentPosition).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      if (original) Object.defineProperty(navigator, 'geolocation', original);
+      else Reflect.deleteProperty(navigator, 'geolocation');
+    }
   });
 
   it('CA-94/CA-109: GPS denegado se registra una vez y no se repite tras recargar la app', async () => {

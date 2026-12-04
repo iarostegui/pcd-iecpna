@@ -17,7 +17,10 @@ $autoload = $root . '/backend/vendor/autoload.php';
 if (!is_file($autoload)) { fwrite(STDERR, "Instale dependencias Composer primero.\n"); exit(2); }
 require $autoload;
 
+use Pcd\Config\Env;
 use Pcd\Database\Db;
+
+Env::load($root . '/backend/.env');
 
 $options = getopt('', ['file:', 'sha256:', 'fuente-tipo:', 'referencia:', 'fuente-url:', 'corte:', 'apply', 'help']);
 if (isset($options['help'])) {

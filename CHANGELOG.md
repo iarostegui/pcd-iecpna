@@ -1,4 +1,18 @@
 # Changelog documental y técnico — PCD
+
+## 2026-12-04 — Ajustes de registro tras prueba móvil
+- La captura de Persona verifica el DNI base. En la sede activa permite abrir una ficha existente o continuar con una nueva Persona. Fuera de la sede solo indica que existe coincidencia.
+- La nueva captura asigna y conserva el DNI base o su siguiente sufijo correlativo en la transacción. La consulta agrupa por los primeros ocho dígitos. El contrato previo de reutilización permanece disponible para integraciones existentes.
+- Formularios: indicadores obligatorios visibles, avisos de validación, departamento inicial por presbiterio y retiro de campos de papel o fuera del flujo. Los errores HTTP se registran con código y referencia de solicitud.
+
+## 2026-12-04 — Sesión de origen de la ficha
+- ALC-10 y OpenSpec de auditoría. Al guardar una ficha Persona o Grupo Crecer, el backend registra en la misma transacción la sesión autenticada de origen. Las correcciones conservan el vínculo.
+- La migración 003 amplía el esquema de forma aditiva y conserva las fichas históricas sin atribuirles una sesión.
+
+## 2026-12-04 — Número de ficha digital
+- Persona y Líder de Grupo Crecer muestran el identificador generado por la base al confirmar el guardado. Los formularios de alta ya no solicitan número impreso ni responsable en papel (ALC-10, OpenSpec de captura y auditoría).
+- La autoría y hora de alta se registran en la ficha. La IP de ingreso y la ubicación opcional pertenecen a la sesión; el alta de ficha carece de una referencia directa a esa sesión. Se conserva la compatibilidad de los datos históricos.
+
 ## 2026-11-02 — Correcciones técnicas I01-O01…O03
 - **O01:** el límite de 5 fallos por cuenta ahora usa `usuario_id` (o `codigo_intentado` si no existe) + `presbiterio_id`; intentos en un presbiterio no bloquean el login legítimo en otro. IP sigue global (20/15 min). Pruebas HTTP de aislamiento y de repositorio.
 - **O02:** `SesionRepository::storeLocationIfEmpty()` usa un `UPDATE ... WHERE geo_estado IS NULL` atómico y `rowCount`; dos POST concurrentes producen 200 + 409 y no sobrescriben la primera ubicación. Pruebas HTTP concurrentes y de dos conexiones MySQL.

@@ -1239,8 +1239,8 @@ $run('CA-91_esquema_11_tablas', 'CA-91', static function () use ($db): array {
     $fk = $db->query("SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE()")->fetchColumn();
     $forbidden = array_intersect($tables, ['usuario_presbiterio', 'alcance_consulta', 'tipo_documento_detalle', 'geo_sesion']);
 
-    return count($tables) === 11 && (int) $fk === 23 && $forbidden === []
-        ? ['PASS', '11 tablas y 23 FK; sin tablas prohibidas']
+    return count($tables) === 11 && (int) $fk === 24 && $forbidden === []
+        ? ['PASS', '11 tablas y 24 FK; sin tablas prohibidas']
         : ['FAIL', 'tablas=' . count($tables) . ' fk=' . $fk . ' prohibidas=' . implode(',', $forbidden)];
 });
 
