@@ -13,7 +13,7 @@ use Pcd\Support\Validation;
 
 /**
  * I02: alta Persona/Ficha y lecturas necesarias para reutilización.
- * PATCH se reserva a I04 (edición auditada), sin simularla.
+ * I04 agrega consulta y corrección auditada de fichas Persona.
  */
 final class PersonaController
 {
@@ -23,6 +23,22 @@ final class PersonaController
         $service = new PersonaService(Db::fromEnv()->pdo());
         $result = $service->create($context, $request->json(), $request->header('idempotency-key'));
         Response::json($request, $result['status'], $result['body']);
+    }
+
+    public static function register(Request $request): void
+    {
+        $context = AuthMiddleware::requireSessionAndCsrf($request);
+        $service = new PersonaService(Db::fromEnv()->pdo());
+        $result = $service->create($context, $request->json(), $request->header('idempotency-key'), independentDni: true);
+        Response::json($request, $result['status'], $result['body']);
+    }
+
+    public static function dniMatches(Request $request): void
+    {
+        $context = AuthMiddleware::requireOperationalSession();
+        AuthMiddleware::requireCsrf($request);
+        $service = new PersonaService(Db::fromEnv()->pdo());
+        Response::json($request, 200, $service->dniMatches($context, $request->json()));
     }
 
     /** @param array<string,string> $params */
@@ -43,7 +59,7 @@ final class PersonaController
     /** @param array<string,string> $params */
     public static function detail(Request $request, array $params): void
     {
-        $context = AuthMiddleware::requireSession();
+        $context = AuthMiddleware::requireOperationalSession();
         $id = Validation::requiredInt($params, 'id');
         $data = (new PersonaService(Db::fromEnv()->pdo()))->detail($context, $id);
         Response::json($request, 200, $data);
@@ -52,15 +68,33 @@ final class PersonaController
     /** @param array<string,string> $params */
     public static function ficha(Request $request, array $params): void
     {
-        $context = AuthMiddleware::requireSession();
+        $context = AuthMiddleware::requireOperationalSession();
         $id = Validation::requiredInt($params, 'id');
         $data = (new PersonaService(Db::fromEnv()->pdo()))->ficha($context, $id);
         Response::json($request, 200, $data);
     }
 
+    /** @param array<string,string> $params */
+    public static function updateFicha(Request $request, array $params): void
+    {
+        $context = AuthMiddleware::requireSessionAndCsrf($request);
+        $id = Validation::requiredInt($params, 'id');
+        $service = new PersonaService(Db::fromEnv()->pdo());
+        Response::json($request, 200, $service->updateFicha($context, $id, $request->json(), $request->requestId));
+    }
+
+    public static function search(Request $request): void
+    {
+        $context = AuthMiddleware::requireOperationalSession();
+        AuthMiddleware::requireCsrf($request);
+        $filters = $request->json();
+        $result = (new PersonaService(Db::fromEnv()->pdo()))->list($context, $filters, $filters);
+        Response::json($request, 200, $result);
+    }
+
     public static function list(Request $request): void
     {
-        $context = AuthMiddleware::requireSession();
+        $context = AuthMiddleware::requireOperationalSession();
         $result = (new PersonaService(Db::fromEnv()->pdo()))->list($context, $request->query);
         Response::json($request, 200, $result);
     }

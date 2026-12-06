@@ -33,6 +33,15 @@ final class AuthMiddleware
         }
     }
 
+    public static function requireOperationalSession(): SessionContext
+    {
+        $context = self::requireSession();
+        if ($context->perfil === 'REPORTES') {
+            throw new HttpException(403, 'forbidden', 'El perfil REPORTES solo accede a funciones de informes.');
+        }
+        return $context;
+    }
+
     public static function requireCsrf(Request $request): void
     {
         if (!Csrf::validate($request->header('x-csrf-token'))) {

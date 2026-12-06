@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pcd\Repository;
 
+use Pcd\Config\Env;
 use PDO;
 
 final class SesionRepository
@@ -57,15 +58,16 @@ final class SesionRepository
      */
     private function findOneBy(string $condition, array $params): ?array
     {
+        $assignedSede = Env::bool('PCD_CR001_ENABLED', false) ? 'u.sede_id' : 'NULL';
         $statement = $this->pdo->prepare(
-            "SELECT s.id AS sesion_id, s.usuario_id, s.presbiterio_id, s.sede_id,
+            "SELECT $assignedSede AS usuario_sede_id, s.id AS sesion_id, s.usuario_id, s.presbiterio_id, s.sede_id,
                     s.fecha_login, s.fecha_logout, s.last_seen, s.revocada_en,
                     s.auth_version_al_ingreso, s.geo_estado, s.geo_capturada_en,
                     u.codigo AS usuario_codigo, u.nombre_display AS usuario_nombre,
                     u.perfil, u.presbiterio_id AS usuario_presbiterio_id,
                     u.activo AS usuario_activo, u.auth_version AS usuario_auth_version,
                     p.nombre AS presbiterio_nombre,
-                    sd.nombre AS sede_nombre
+                    sd.nombre AS sede_nombre, sd.activo AS sede_activa, sd.tipo AS sede_tipo, p.activo AS presbiterio_activo
              FROM sesion s
              JOIN usuario u ON u.id = s.usuario_id
              JOIN organizacion p ON p.id = s.presbiterio_id

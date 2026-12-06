@@ -495,7 +495,15 @@ run_check($results, 'S-06', 'Seguridad', 'HTTPS previsto en producción', static
 
 run_check($results, 'S-07', 'Seguridad', 'Sin PII real ni dumps versionados', static function () use ($root): array {
     $files = trim((string) @shell_exec('git -C ' . escapeshellarg($root) . " ls-files '*.sql' '*.dump' '*.csv'"));
-    $allowed = ['database/migrations/001_initial.sql', 'database/seeds/002_catalogos_calidad.sql'];
+    $allowed = [
+        'database/migrations/001_initial.sql',
+        'database/migrations/002_cr001_expand.sql',
+        'database/migrations/003_ficha_sesion_origen.sql',
+        'database/migrations/004_ficha_operativa.sql',
+        'database/seeds/002_catalogos_calidad.sql',
+        'database/seeds/003_cr001_organizacion.sql',
+        'openspec/changes/2026-12-03-cr-001-sedes/sedes-iniciales.csv',
+    ];
     $unexpected = array_values(array_diff(array_filter(explode("\n", $files)), $allowed));
 
     return $unexpected === []

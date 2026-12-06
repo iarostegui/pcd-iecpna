@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pcd\Repository;
 
+use Pcd\Config\Env;
 use PDO;
 
 final class UsuarioRepository
@@ -16,8 +17,9 @@ final class UsuarioRepository
     public function findByCodigo(string $codigo): ?array
     {
         $statement = $this->pdo->prepare(
-            'SELECT id, codigo, nombre_display, perfil, presbiterio_id, password_hash, activo, auth_version
-             FROM usuario WHERE codigo = ? LIMIT 1',
+            'SELECT id, codigo, nombre_display, perfil, presbiterio_id, password_hash, activo, auth_version'
+                . (Env::bool('PCD_CR001_ENABLED', false) ? ', sede_id' : '')
+                . ' FROM usuario WHERE codigo = ? LIMIT 1',
         );
         $statement->execute([$codigo]);
         $row = $statement->fetch();

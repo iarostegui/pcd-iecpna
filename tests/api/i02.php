@@ -139,7 +139,7 @@ try {
     $payload = h24(['tipo_documento' => 'DNI', 'numero_documento' => $dni,
         'nombres' => 'PERSONA PRUEBA CI', 'fecha_nacimiento' => '2024-02-29',
         'conyuge' => ['tipo_documento' => 'DNI', 'numero_documento' => '00000001'],
-        'fecha_papel' => '2026-11-02']);
+        'fecha_papel' => '2026-11-02', 'numero_ficha' => 'F-' . $dni]);
     $key = pcdKey();
     $first = $lim->send('POST', '/personas', $payload, $key);
     if (isset($first['body']['ficha_id'])) $clean['fichas'][] = (int) $first['body']['ficha_id'];
@@ -158,6 +158,37 @@ try {
     checkI02('I02-HTTP-06', $second['code'] === 201
         && ($second['body']['persona_reutilizada'] ?? false) === true
         && $second['body']['persona_id'] === $first['body']['persona_id'], 'reutilización entre presbiterios');
+    $lookup = $lim->send('POST', '/personas/busqueda', [
+        'tipo_documento' => 'DNI', 'numero_documento' => $dni, 'nombre' => 'prueba CI',
+        'numero_ficha' => 'F-' . $dni, 'sede_id' => (int) $sedeA['body']['id'],
+    ]);
+    checkI02('I04-BUSQUEDA', $lookup['code'] === 200 && ($lookup['body']['total'] ?? null) === 1
+        && array_column($lookup['body']['items'] ?? [], 'ficha_id') === [$first['body']['ficha_id']],
+        'buscar por documento, nombre, ficha impresa y sede');
+    $literal = $lim->send('POST', '/personas/busqueda', ['nombre' => 'PRUEBA%CI']);
+    checkI02('I04-BUSQUEDA-LITERAL', $literal['code'] === 200 && ($literal['body']['total'] ?? null) === 0,
+        'porcentaje literal');
+    $noType = $lim->send('POST', '/personas/busqueda', ['numero_documento' => $dni]);
+    checkI02('I04-BUSQUEDA-422', $noType['code'] === 422, 'documento requiere tipo');
+    $all = $lim->send('GET', '/personas');
+    $items = array_column($all['body']['items'] ?? [], 'ficha_id');
+    checkI02('CA-97', $all['code'] === 200 && in_array($first['body']['ficha_id'], $items, true)
+        && in_array($second['body']['ficha_id'] ?? null, $items, true), 'consulta general entre presbiterios');
+    if (!isset($second['body']['ficha_id'])) throw new RuntimeException('Falta la segunda ficha sintética.');
+    $pdo->prepare("UPDATE ficha SET created_at = '2026-11-01 23:59:59.999999' WHERE id = ?")
+        ->execute([$second['body']['ficha_id']]);
+    $recordDate = '2026-11-01';
+    $filterPath = '/personas?presbiterio_id=' . $ids['TRU'] . '&sede_id=' . $sedeB['body']['id'];
+    $filtered = $lim->send('GET', $filterPath . '&desde=' . $recordDate . '&hasta=' . $recordDate);
+    checkI02('CA-78', $filtered['code'] === 200 && array_column($filtered['body']['items'] ?? [], 'ficha_id')
+        === [$second['body']['ficha_id'] ?? null], 'combinar filtros sede, presbiterio y fecha UTC');
+    $mismatch = $lim->send('GET', '/personas?presbiterio_id=' . $ids['LIM'] . '&sede_id=' . $sedeB['body']['id']);
+    checkI02('CA-78-INCOMPATIBLE', $mismatch['code'] === 422, 'rechazar sede de otro presbiterio');
+    $past = $lim->send('GET', $filterPath . '&hasta=2000-12-31');
+    $invalid = $lim->send('GET', '/personas?desde=2026-02-30');
+    $inverted = $lim->send('GET', '/personas?desde=2026-03-01&hasta=2026-02-28');
+    checkI02('I04-FECHA', $past['code'] === 200 && ($past['body']['total'] ?? null) === 0
+        && $invalid['code'] === 422 && $inverted['code'] === 422, 'exclusión por fecha y rangos inválidos');
     $detail = $tru->send('GET', '/personas/' . $first['body']['persona_id']);
     checkI02('I02-HTTP-07', $detail['code'] === 200
         && ($detail['body']['persona']['nombres'] ?? '') === 'PERSONA PRUEBA CI'
@@ -178,8 +209,51 @@ try {
         && ($attached['body']['ficha_id'] ?? null) !== $first['body']['ficha_id'],
         'anexo autorizado de nueva ficha a Persona existente');
 
+    $linkPayload = h24(['numero_documento' => $dni, 'nombres' => 'NOMBRE CAPTURADO EN NUEVA FICHA',
+        'ficha_vinculo_id' => $first['body']['ficha_id']]);
+    $linkKey = pcdKey();
+    $link = $lim->send('POST', '/personas/registro', $linkPayload, $linkKey);
+    if (isset($link['body']['ficha_id'])) $clean['fichas'][] = (int) $link['body']['ficha_id'];
+    $linkReplay = $lim->send('POST', '/personas/registro', $linkPayload, $linkKey);
+    $linkRow = $pdo->prepare("SELECT f.sesion_origen_id, p.nombres AS consolidado,
+        JSON_UNQUOTE(JSON_EXTRACT(f.persona_capturada_json, '$.nombres')) AS capturado
+        FROM ficha f JOIN persona p ON p.id = f.persona_id WHERE f.id = ?");
+    $linkRow->execute([$link['body']['ficha_id'] ?? 0]);
+    $linkedData = $linkRow->fetch(\PDO::FETCH_ASSOC);
+    checkI02('I02-A02', $link['code'] === 201
+        && ($link['body']['persona_id'] ?? null) === $first['body']['persona_id']
+        && ($link['body']['persona_reutilizada'] ?? false) === true
+        && ($link['body']['ficha_id'] ?? null) !== $first['body']['ficha_id']
+        && ($linkReplay['body']['ficha_id'] ?? null) === ($link['body']['ficha_id'] ?? null)
+        && ($linkedData['sesion_origen_id'] ?? null) !== null
+        && ($linkedData['consolidado'] ?? null) === 'PERSONA PRUEBA CI'
+        && ($linkedData['capturado'] ?? null) === 'NOMBRE CAPTURADO EN NUEVA FICHA',
+        'vincula una nueva ficha desde coincidencia local, preserva consolidado, captura y sesión');
+    $foreignLink = $tru->send('POST', '/personas/registro', $linkPayload, pcdKey());
+    $wrongDni = $lim->send('POST', '/personas/registro',
+        array_replace($linkPayload, ['numero_documento' => $dni === '00000001' ? '00000002' : '00000001']), pcdKey());
+    checkI02('I02-A03', $foreignLink['code'] === 409 && $wrongDni['code'] === 409,
+        'rechaza ficha de otra sede o DNI discordante');
+
     $date = $lim->send('POST', '/personas', ['fecha_nacimiento' => '2026-02-30'], pcdKey());
     checkI02('I02-HTTP-09', $date['code'] === 422, 'fecha imposible rechazada');
+    $todayLima = new DateTimeImmutable('today', new DateTimeZone('America/Lima'));
+    foreach ([
+        ['fecha_nacimiento' => $todayLima->format('Y-m-d')],
+        ['fecha_papel' => '0226-06-02'],
+        ['fecha_condicion' => '1990-01-01', 'fecha_nacimiento' => '2001-01-01'],
+        ['responsabilidades' => ['fecha_desde' => '1900-02-29']],
+        ['responsabilidades' => ['otra_fecha_desde' => '20266-06-02']],
+    ] as $index => $input) {
+        $result = $lim->send('POST', '/personas/registro', h24($input), pcdKey());
+        $field = array_key_first($input);
+        if ($field === 'responsabilidades') {
+            $field .= '.' . array_key_first($input['responsabilidades']);
+        }
+        checkI02('FECHA-PER-' . $index, $result['code'] === 422
+            && ($result['body']['error']['details']['campo'] ?? null) === $field,
+            'API rechaza fecha de captura e identifica el campo');
+    }
     $extra = $lim->send('POST', '/personas', ['subtipo_documento' => 'PROHIBIDO'], pcdKey());
     checkI02('I02-HTTP-10', $extra['code'] === 422, 'propiedad fuera de contrato');
     $missing = $lim->send('POST', '/personas', h24(['telefono' => '']), pcdKey());
@@ -189,6 +263,8 @@ try {
     $anonResult = $anon->send('POST', '/personas', $payload, pcdKey());
     checkI02('I02-HTTP-11', $anonResult['code'] === 401, 'requiere sesión');
     $rep = $reports->login((int) $ids['LIM'], 'REPORTES-NAC', getenv('PCD_REPORTES_PASSWORD') ?: '');
+    $deniedLookup = $reports->send('POST', '/personas/busqueda', ['nombre' => 'PRUEBA']);
+    checkI02('I04-BUSQUEDA-403', $deniedLookup['code'] === 403, 'REPORTES sin búsqueda nominativa');
     checkI02('I02-HTTP-12', $rep['code'] === 200, 'REPORTES autenticado');
     $repSave = $reports->send('POST', '/personas', $payload, pcdKey());
     checkI02('I02-HTTP-13', $repSave['code'] === 403, 'REPORTES solo lectura');
@@ -252,6 +328,64 @@ try {
     $line->execute(['DNI:' . $dni]);
     checkI02('I02-HTTP-16', (int) $line->fetchColumn() === 1, 'UNIQUE de identidad preservado');
 
+    $reportList = $reports->send('GET', '/personas');
+    $reportPerson = $reports->send('GET', '/personas/' . $first['body']['persona_id']);
+    $reportFicha = $reports->send('GET', '/fichas/' . $first['body']['ficha_id']);
+    $reportLeader = $reports->send('POST', '/grupos/lider-busqueda', ['tipo_documento' => 'DNI', 'numero_documento' => $dni]);
+    $reportGroup = $reports->send('GET', '/grupos/coincidencias?nombre=GRUPO-SINTETICO');
+    checkI02('REP-04', array_unique(array_column(
+        [$reportList, $reportPerson, $reportFicha, $reportLeader, $reportGroup], 'code'
+    )) === [403], 'REPORTES conserva acceso solo a funciones de informes');
+
+    $fichaPath = '/fichas/' . $second['body']['ficha_id'];
+    $groupDate = $lim->send('POST', '/personas/' . $first['body']['persona_id'] . '/grupos', [
+        'tipo_documento' => 'DNI', 'numero_documento' => $dni,
+        'fecha_inicio' => $todayLima->format('Y-m-d'),
+    ], pcdKey());
+    checkI02('FECHA-GC-HTTP', $groupDate['code'] === 422
+        && ($groupDate['body']['error']['details']['campo'] ?? null) === 'fecha_inicio',
+        'API rechaza hoy al vincular un líder de la misma sede');
+    $sourceDate = $tru->send('PATCH', $fichaPath, ['version' => 1, 'datos_fuente' => [
+        'schema_version' => '1.0', 'responsabilidades' => ['fecha_desde' => '2000-01-01'],
+    ]]);
+    checkI02('FECHA-PER-PATCH', $sourceDate['code'] === 422
+        && ($sourceDate['body']['error']['details']['campo'] ?? null) === 'responsabilidades.fecha_desde',
+        'API impide que una responsabilidad preceda al nacimiento de la ficha');
+
+    $changes = ['version' => 1, 'datos_fuente' => ['schema_version' => '1.0',
+        'responsabilidades' => ['es_pastor_sede' => false]], 'observaciones' => 'CORRECCIÓN SINTÉTICA'];
+    $denied = $lim->send('PATCH', $fichaPath, $changes);
+    $readOnly = $reports->send('PATCH', $fichaPath, $changes);
+    checkI02('CA-98', $denied['code'] === 403 && $readOnly['code'] === 403, 'bloquear digitador ajeno y REPORTES');
+    $updated = $tru->send('PATCH', $fichaPath, $changes);
+    $stale = $tru->send('PATCH', $fichaPath, $changes);
+    $repeated = $tru->send('PATCH', $fichaPath, array_replace($changes, ['version' => 2]));
+    checkI02('CA-54', $updated['code'] === 200 && ($updated['body']['version'] ?? null) === 2
+        && ($updated['body']['created_by'] ?? null) === ($b['body']['usuario_id'] ?? null),
+        'guardar corrección y preservar autor');
+    checkI02('PER-10', $stale['code'] === 409 && $repeated['code'] === 200
+        && ($repeated['body']['version'] ?? null) === 2, 'conflicto de versión y guardado sin cambios');
+    $auditQuery = $pdo->prepare(
+        "SELECT actor_codigo, despues_json FROM auditoria_evento WHERE recurso_tipo = 'FICHA' AND recurso_id = ?"
+    );
+    $auditQuery->execute([$second['body']['ficha_id']]);
+    $events = $auditQuery->fetchAll(PDO::FETCH_ASSOC);
+    $auditChanges = json_decode($events[0]['despues_json'] ?? '{}', true);
+    checkI02('AUD-02', count($events) === 1 && $events[0]['actor_codigo'] === 'TRU-DIG-01'
+        && count($auditChanges) === 2 && ($auditChanges['observaciones'] ?? '') === $changes['observaciones'],
+        'auditoría diferencial registra un solo evento con actor');
+
+    $previewPath = '/reportes/avance?sede_id=' . $sedeB['body']['id'] . '&digitador_id=' . $b['body']['usuario_id'];
+    $report = $reports->send('GET', $previewPath);
+    $reportRow = $report['body']['filas'][0] ?? [];
+    $reportForbidden = $lim->send('GET', $previewPath);
+    checkI02('CA-44/67', $report['code'] === 200 && $reportForbidden['code'] === 403
+        && ($reportRow['altas_persona'] ?? null) === 1 && ($reportRow['altas_gc'] ?? null) === 0
+        && ($reportRow['correcciones'] ?? null) === 1 && ($reportRow['ultimo_digitador'] ?? null) === 'TRU-DIG-01'
+        && ($reportRow['ultimo_editor'] ?? null) === 'TRU-DIG-01'
+        && array_intersect(['nombres', 'numero_documento', 'geo'], array_keys($reportRow)) === [],
+        'reporte por sede y actor, disponible a REPORTES sin datos nominales');
+
     // Concurrencia real: dos sesiones del mismo usuario, misma clave/payload.
     $limOther = new I02Client($base); $auths[] = $limOther;
     $limOtherLogin = $limOther->login((int) $ids['LIM'], 'LIM-DIG-01', $password);
@@ -297,6 +431,7 @@ try {
                 $pdo->prepare('DELETE FROM idempotencia WHERE clave = ?')->execute([$key]);
             }
             foreach (array_unique($clean['fichas']) as $id) {
+                $pdo->prepare("DELETE FROM auditoria_evento WHERE recurso_tipo = 'FICHA' AND recurso_id = ?")->execute([$id]);
                 $pdo->prepare('DELETE FROM ficha WHERE id = ?')->execute([$id]);
             }
             foreach (array_unique($clean['personas']) as $id) {

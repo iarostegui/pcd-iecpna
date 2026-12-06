@@ -65,9 +65,9 @@ components:
         region_presbitero: { type: string, nullable: true }
         tiene_responsabilidad: { type: boolean, nullable: true }
         descripcion: { type: string, nullable: true }
-        fecha_desde: { type: string, format: date, nullable: true }
+        fecha_desde: { type: string, format: date, nullable: true, description: Fecha civil entre 1900-01-01 y ayer inclusive en America/Lima. }
         otra_descripcion: { type: string, nullable: true }
-        otra_fecha_desde: { type: string, format: date, nullable: true }
+        otra_fecha_desde: { type: string, format: date, nullable: true, description: Fecha civil entre 1900-01-01 y ayer inclusive en America/Lima. }
     FichaPersonaFuente:
       type: object
       additionalProperties: false
@@ -190,6 +190,7 @@ components:
         usuario_codigo: { type: string, description: 'Extensión aditiva I01 para mostrar la identidad autenticada.' }
         usuario_nombre: { type: string, description: 'Extensión aditiva I01; no sustituye autorización server-side.' }
         presbiterio_nombre: { type: string, description: 'Etiqueta visible del contexto; el permiso se valida por ID.' }
+        cr001_activo: { type: boolean, description: Indica si rigen los permisos de sede de CR-001. }
         sede_nombre: { type: string, nullable: true, description: 'Etiqueta visible de la sede contextual.' }
         geo_estado:
           type: string
@@ -253,6 +254,8 @@ components:
         presbiterio_id: { type: integer }
         nombre_oficial: { type: string }
         ubicacion_referencia: { type: string, nullable: true }
+        ubigeo_codigo: { type: string, description: UBIGEO devuelto al crear una sede con CR-001 activo. }
+        digitadores: { type: array, items: { type: string }, description: Códigos de las cinco cuentas inactivas aprovisionadas. }
         advertencia:
           type: string
           nullable: true
@@ -268,6 +271,7 @@ components:
       required: [nombre_oficial]
       properties:
         nombre_oficial: { type: string, minLength: 2, maxLength: 200 }
+        ubigeo_codigo: { type: string, pattern: '^(?:[0-9]{2}|[0-9]{4}|[0-9]{6})$', description: Obligatorio con CR-001 activo. }
         ubicacion_referencia: { type: string, nullable: true }
     PersonaInput:
       type: object
@@ -280,7 +284,7 @@ components:
         nombres: { type: string, minLength: 1 }
         apellido_paterno: { type: string, minLength: 1 }
         apellido_materno: { type: string, minLength: 1 }
-        fecha_nacimiento: { type: string, format: date, nullable: true }
+        fecha_nacimiento: { type: string, format: date, nullable: true, description: Fecha civil entre 1900-01-01 y ayer inclusive en America/Lima. }
         sexo_codigo: { type: string, nullable: true }
         estado_civil_codigo: { type: string, nullable: true }
         telefono: { type: string, minLength: 1 }
@@ -291,14 +295,20 @@ components:
         ubigeo_prov_codigo: { type: string, nullable: true }
         ubigeo_dist_codigo: { type: string, nullable: true }
         condicion_codigo: { type: string, nullable: true }
-        fecha_condicion: { type: string, format: date, nullable: true }
+        fecha_condicion: { type: string, format: date, nullable: true, description: Fecha civil entre 1900-01-01 y ayer inclusive en America/Lima. }
         es_lider_gc_intencion: { type: boolean }
-        fecha_papel: { type: string, format: date, nullable: true }
+        fecha_papel: { type: string, format: date, nullable: true, description: Fecha civil entre 1900-01-01 y ayer inclusive en America/Lima. }
         responsable_papel: { type: string, nullable: true }
         observaciones: { type: string, nullable: true }
         control_papel: { type: string, nullable: true, maxLength: 200, description: 'JSON textual de marcas del impreso (ficha_completa/falta_informacion/persona_validada booleanos); NO certificación institucional' }
         conyuge: { $ref: '#/components/schemas/ConyugeFuente' }
         responsabilidades: { $ref: '#/components/schemas/ResponsabilidadesFuente' }
+    GCDocumentoLider:
+      type: object
+      required: [tipo_documento, numero_documento]
+      properties:
+        tipo_documento: { type: string, enum: [DNI, CE, OTRO] }
+        numero_documento: { type: string, minLength: 1, maxLength: 60 }
     GCInput:
       type: object
       properties:
@@ -307,13 +317,13 @@ components:
         nombre: { type: string, nullable: true }
         tipo_gc: { type: string, nullable: true }
         estado_gc: { type: string, nullable: true }
-        fecha_inicio: { type: string, format: date, nullable: true }
+        fecha_inicio: { type: string, format: date, nullable: true, description: Fecha civil entre 1900-01-01 y ayer inclusive en America/Lima. }
         capacidad: { type: integer, minimum: 0, nullable: true }
         cantidad_integrantes_aprox: { type: integer, minimum: 0, nullable: true }
         direccion_lugar: { type: string, nullable: true }
         referencia: { type: string, nullable: true }
         es_matrimonios: { type: boolean, nullable: true }
-        fecha_papel: { type: string, format: date, nullable: true }
+        fecha_papel: { type: string, format: date, nullable: true, description: Fecha civil entre 1900-01-01 y ayer inclusive en America/Lima. }
         responsable_papel: { type: string, nullable: true }
         observaciones: { type: string, nullable: true }
     Criticidad:
@@ -568,6 +578,103 @@ paths:
         '201': { description: 'Persona y ficha guardadas; muestra IDs persistidos', content: { application/json: { schema: { $ref: '#/components/schemas/PersonaGuardada' } } } }
         '409': { description: 'Conflicto de identidad o idempotencia', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { description: 'Datos estructuralmente inválidos', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /personas/registro:
+    post:
+      tags: [personas]
+      summary: Registrar una ficha independiente o vincularla a una Persona de la sede con DNI coincidente
+      security: [{ cookieAuth: [], csrf: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/PersonaInput'
+                - type: object
+                  properties:
+                    ficha_vinculo_id:
+                      type: integer
+                      minimum: 1
+                      description: Ficha Persona activa de la sede de sesión con el DNI base verificado.
+      responses:
+        '201':
+          description: Alta confirmada. Con ficha_vinculo_id reutiliza la Persona. El alta independiente añade un sufijo correlativo si hay coincidencia.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonaGuardada' }
+        '409': { description: 'Conflicto de idempotencia o de integridad' }
+        '422': { description: 'Datos de captura inválidos' }
+  /personas/coincidencias-dni:
+    post:
+      tags: [personas]
+      summary: Buscar el DNI de ocho dígitos y sus variantes en el registro
+      security: [{ cookieAuth: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [numero_documento]
+              properties:
+                numero_documento: { type: string, pattern: '^[0-9]{8}$' }
+      responses:
+        '200':
+          description: Fichas de la sede de la sesión y aviso sin detalle si existe coincidencia en otra sede
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [local, otra_sede]
+                properties:
+                  otra_sede: { type: boolean }
+                  local:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        ficha_id: { type: integer }
+                        numero_documento: { type: string }
+                        nombres: { type: string, nullable: true }
+                        apellido_paterno: { type: string, nullable: true }
+                        apellido_materno: { type: string, nullable: true }
+                        created_at: { type: string }
+                        digitador: { type: string }
+        '422': { description: 'DNI inválido o sesión sin sede de captura' }
+  /personas/busqueda:
+    post:
+      tags: [personas]
+      summary: Buscar fichas Persona con criterios en el cuerpo JSON
+      security: [{ cookieAuth: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tipo_documento: { type: string, enum: [DNI, CE, OTRO] }
+                numero_documento: { type: string, maxLength: 60, description: Requiere tipo_documento. }
+                nombre: { type: string, maxLength: 300 }
+                numero_ficha: { type: string, maxLength: 50 }
+                presbiterio_id: { type: integer, minimum: 1 }
+                sede_id: { type: integer, minimum: 1 }
+                digitador_id: { type: integer, minimum: 1 }
+                desde: { type: string, format: date }
+                hasta: { type: string, format: date }
+                pagina: { type: integer, minimum: 1, default: 1 }
+                tamano: { type: integer, minimum: 1, maximum: 50, default: 25 }
+      responses:
+        '200':
+          description: Fichas que cumplen simultáneamente los criterios
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginaPersonas' }
+        '401': { description: Sesión inválida }
+        '403': { description: Rol o CSRF inválido }
+        '422': { description: Filtros inválidos o documento incompleto }
   /personas/{id}:
     get:
       tags: [personas]
@@ -613,6 +720,27 @@ paths:
       responses:
         '201': { description: 'Ficha fuente adicional creada', content: { application/json: { schema: { $ref: '#/components/schemas/FichaDetalle' } } } }
         '403': { description: 'Sin permiso para funcionalidad', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /grupos/lider-busqueda:
+    post:
+      tags: [gc]
+      security: [{ cookieAuth: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GCDocumentoLider' }
+      responses:
+        '200': { description: Persona preexistente identificada por documento exacto. }
+        '404': { description: Requiere Ficha de Persona previa. }
+        '409': { description: Documento ambiguo. }
+  /grupos/coincidencias:
+    get:
+      tags: [gc]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - { in: query, name: nombre, required: true, schema: { type: string, maxLength: 220 } }
+      responses:
+        '200': { description: Capturas de la sede que coinciden por nombre con su líder para verificación. }
   /personas/{id}/grupos:
     post:
       tags: [gc]
@@ -624,7 +752,10 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/GCInput' }
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/GCDocumentoLider'
+                - $ref: '#/components/schemas/GCInput'
       responses:
         '201': { description: 'GC vinculado a ficha tipo GC; líder = ficha.persona_id, sin segundo lider_persona_id ni integrantes nominales', content: { application/json: { schema: { $ref: '#/components/schemas/GrupoDetalle' } } } }
         '409': { description: 'Conflicto: grupo existente o nuevo líder', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -808,6 +939,93 @@ paths:
         '403': { description: 'Sin permiso', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
 
+  /fichas/operativas:
+    get:
+      tags: [personas]
+      summary: Listar fichas propias del día en hora de Lima
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: query
+          name: pagina
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Listado descendente de Persona y Líder GC con permisos por ficha }
+  /fichas/operativas/busqueda:
+    post:
+      tags: [personas]
+      summary: Buscar fichas activas en el ámbito de la sesión
+      security: [{ cookieAuth: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pagina: { type: integer, minimum: 1 }
+                ficha_id: { type: integer, minimum: 1 }
+                tipo_ficha: { type: string, enum: [PERSONA, GC] }
+                dni: { type: string, pattern: '^[0-9]{8}$' }
+                nombre: { type: string, maxLength: 300 }
+                desde: { type: string, format: date }
+                hasta: { type: string, format: date }
+      responses:
+        '200': { description: Resultados paginados y permisos por ficha }
+  /fichas/operativas/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [personas]
+      summary: Ver datos de una ficha dentro del ámbito operativo
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200': { description: Datos de Persona o Líder GC, versión y permisos }
+        '404': { description: Ficha inexistente, anulada o fuera de la sede }
+    patch:
+      tags: [personas]
+      summary: Corregir una ficha propia sin modificar la Persona compartida
+      security: [{ cookieAuth: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer, minimum: 1 }
+                persona_id: { type: integer, minimum: 1, description: Líder verificado cuando la ficha es GC }
+              description: Incluye los campos del formulario de Persona o Grupo Crecer según la ficha existente.
+      responses:
+        '200': { description: Ficha corregida }
+        '403': { description: Edición denegada }
+        '409': { description: Conflicto de versión, identidad o escritura concurrente }
+  /fichas/operativas/{id}/anulacion:
+    post:
+      tags: [personas]
+      summary: Anular una ficha propia de Líder GC y registrar la sesión de la anulación
+      security: [{ cookieAuth: [], csrf: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Anulación registrada sin borrar la ficha }
+        '403': { description: Ficha ajena o de tipo Persona }
+        '409': { description: La ficha cambió desde que se abrió }
   /fichas/{id}:
     get:
       tags: [personas]

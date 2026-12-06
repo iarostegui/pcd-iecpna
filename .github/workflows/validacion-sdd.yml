@@ -71,6 +71,8 @@ jobs:
           sudo apt-get install -y -qq mysql-client
           mysql -h127.0.0.1 -uroot -proot -e "CREATE DATABASE IF NOT EXISTS pcd_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
           mysql -h127.0.0.1 -uroot -proot pcd_test < database/migrations/001_initial.sql
+          mysql -h127.0.0.1 -uroot -proot pcd_test < database/migrations/003_ficha_sesion_origen.sql
+          mysql -h127.0.0.1 -uroot -proot pcd_test < database/migrations/004_ficha_operativa.sql
           mysql -h127.0.0.1 -uroot -proot pcd_test < database/seeds/002_catalogos_calidad.sql
 
       - name: Aprovisionamiento UAT (primera ejecución)
@@ -140,6 +142,32 @@ jobs:
           test "$(mysql -h127.0.0.1 -uroot -proot pcd_test -N -e "SELECT COUNT(*) FROM ubigeo WHERE tipo='DISTRITO'")" = "1893"
           test "$(mysql -h127.0.0.1 -uroot -proot pcd_test -N -e "SELECT COUNT(*) FROM ubigeo d LEFT JOIN ubigeo p ON d.padre_codigo = p.codigo WHERE d.padre_codigo IS NOT NULL AND p.codigo IS NULL")" = "0"
 
+      - name: Validar expansión y catálogo CR-001 en MySQL 8 aislado
+        run: |
+          set -euo pipefail
+          mysql -h127.0.0.1 -uroot -proot -e 'CREATE DATABASE pcd_cr001_test'
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/001_initial.sql
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/002_cr001_expand.sql
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/003_ficha_sesion_origen.sql
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/004_ficha_operativa.sql
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/003_ficha_sesion_origen.sql
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/migrations/004_ficha_operativa.sql
+          mysql -h127.0.0.1 -uroot -proot -e 'INSERT INTO pcd_cr001_test.ubigeo SELECT * FROM pcd_test.ubigeo ORDER BY CHAR_LENGTH(codigo), codigo'
+          for intento in 1 2; do
+            mysql -h127.0.0.1 -uroot -proot pcd_cr001_test < database/seeds/003_cr001_organizacion.sql
+          done
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test -N -e "SELECT CONCAT(p.codigo, ':', COUNT(s.id)) FROM organizacion p JOIN organizacion s ON s.padre_id = p.id JOIN ubigeo u ON u.codigo = s.ubigeo_codigo WHERE p.tipo = 'PRESBITERIO' AND s.tipo = 'SEDE' GROUP BY p.codigo ORDER BY p.codigo" > /tmp/cr001-catalogo.txt
+          printf '%s\n' LAL:14 LIM:17 NAC:5 | diff - /tmp/cr001-catalogo.txt
+          for intento in 1 2; do
+            PCD_DB_NAME=pcd_cr001_test php scripts/bootstrap-provision.php --mode=cr001-uat > /tmp/cr001-aprovisionamiento.txt
+          done
+          mysql -h127.0.0.1 -uroot -proot pcd_cr001_test -N -e "SELECT CONCAT(perfil, ':', COUNT(*)) FROM usuario GROUP BY perfil ORDER BY CAST(perfil AS CHAR)" > /tmp/cr001-cuentas.txt
+          printf '%s\n' ADMIN:1 DIGITADOR:180 REPORTES:1 | diff - /tmp/cr001-cuentas.txt
+          test "$(mysql -h127.0.0.1 -uroot -proot pcd_cr001_test -N -e "SELECT COUNT(*) FROM (SELECT sede_id FROM usuario WHERE perfil = 'DIGITADOR' AND sede_id IS NOT NULL GROUP BY sede_id HAVING COUNT(*) = 5) AS asignadas")" = 36
+
+      - name: Validar sesión fija y alta ADMIN CR-001
+        run: PCD_DB_NAME=pcd_cr001_test PCD_CR001_ENABLED=true php tests/api/cr001.php
+
       - name: Runner HTTP P01 (23 verificaciones)
         run: php tests/api/run.php --base-url=http://127.0.0.1:8081/api/v1
 
@@ -182,6 +210,10 @@ jobs:
       - name: Dependencias frontend (lockfile)
         working-directory: frontend
         run: npm ci --no-audit --no-fund
+
+      - name: Auditar dependencias frontend
+        working-directory: frontend
+        run: npm audit --audit-level=high
 
       - name: Pruebas UX automatizadas (Vitest/Testing Library)
         working-directory: frontend
@@ -273,3 +305,42 @@ jobs:
           name: i00-evidencia
           path: i00-evidencia.json
           if-no-files-found: warn
+
+  instalacion-local:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar CR-001 desde un volumen nuevo
+        run: bash scripts/local/arrancar.sh
+      - name: Repetir instalación y verificar aplicación, API y catálogo
+        run: |
+          bash scripts/local/arrancar.sh
+          curl -fsS http://127.0.0.1:8080/ | grep -F '<div id="root"></div>'
+          curl -fsS http://127.0.0.1:8080/api/v1/ready | jq -e '.database.status == "up"'
+          curl -fsS http://127.0.0.1:8080/api/v1/presbiterios | jq -e '[.[].codigo] | sort == ["LAL", "LIM", "NAC"]'
+          docker compose --env-file .env.local exec -T db sh -ec '
+            db() { MYSQL_PWD="$MYSQL_PASSWORD" mysql -N -u "$MYSQL_USER" "$MYSQL_DATABASE" -e "$1"; }
+            test "$(db "SELECT COUNT(*) FROM organizacion WHERE padre_id IS NOT NULL")" = 36
+            test "$(db "SELECT COUNT(*) FROM usuario")" = 182
+            test "$(db "SELECT COUNT(*) FROM (SELECT sede_id FROM usuario WHERE sede_id IS NOT NULL GROUP BY sede_id HAVING COUNT(*) = 5) AS sedes")" = 36
+          '
+      - name: Validar login con sede fija en el puerto local
+        run: |
+          set -euo pipefail
+          origin=http://127.0.0.1:8080
+          presbiterio=$(curl -fsS "$origin/api/v1/presbiterios" | jq -er '.[] | select(.codigo == "LIM") | .id')
+          password=$(sed -n 's/^PCD_UAT_DIGITADOR_PASSWORD=//p' .env.local)
+          jq -cn --argjson p "$presbiterio" --arg pw "$password"             '{presbiterio_id: $p, usuario: "LIM-S001-DIG-01", password: $pw}' |
+            curl -fsS -H 'Content-Type: application/json' -d @- "$origin/api/v1/auth/login" |
+            jq -e '.cr001_activo and .perfil == "DIGITADOR" and .sede_nombre == "LURIN"' >/dev/null
+      - name: Verificar respaldo y restauración sintéticos
+        run: bash scripts/local/verificar-respaldo.sh
+      - name: Estado de los contenedores
+        if: always()
+        run: |
+          if test -f .env.local; then
+            docker compose --env-file .env.local ps
+            docker compose --env-file .env.local logs --tail=80
+          fi

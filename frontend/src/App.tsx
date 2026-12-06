@@ -334,7 +334,7 @@ export default function App() {
     }
   }
 
-  async function handleCreateSede(nombre: string, referencia: string | null): Promise<void> {
+  async function handleCreateSede(nombre: string, referencia: string | null, ubigeo?: string): Promise<void> {
     setSubmitting(true);
     setContextError(null);
     setContextNotice(null);
@@ -342,7 +342,7 @@ export default function App() {
     try {
       const created = await api.post<Sede>(
         '/sedes',
-        { nombre_oficial: nombre, ubicacion_referencia: referencia },
+        { nombre_oficial: nombre, ubicacion_referencia: referencia, ubigeo_codigo: ubigeo },
         { 'Idempotency-Key': idempotencyKey() },
       );
 

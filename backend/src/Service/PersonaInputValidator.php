@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Pcd\Service;
 
-use DateTimeImmutable;
+use Pcd\Support\CaptureDate;
+use Pcd\Support\Json;
 use Pcd\Support\Validation;
 
 /**
@@ -133,6 +134,51 @@ final class PersonaInputValidator
             throw Validation::invalid('correo', 'Formato de correo inválido.');
         }
 
+        $birth = $persona['fecha_nacimiento'] ?? null;
+        $json = self::encodeSource($payload, $birth);
+        $paper = $ficha['fecha_papel'] ?? null;
+        foreach ([
+            'fecha_papel' => $paper,
+            'fecha_condicion' => $persona['fecha_condicion'] ?? null,
+        ] as $field => $value) {
+            CaptureDate::ordered($value ?: null, $birth, $field, 'La fecha debe ser igual o posterior al nacimiento.');
+        }
+
+        // H-24 aprobada: presbiterio y sede se verifican desde la sesión en
+        // PersonaService; estos seis datos personales son obligatorios.
+        // Se validan incluso cuando se anexa una ficha a Persona existente.
+        foreach (['nombres', 'apellido_paterno', 'apellido_materno',
+                   'tipo_documento', 'numero_documento', 'telefono'] as $required) {
+            if (($persona[$required] ?? null) === null) {
+                throw Validation::invalid($required, 'Este campo es obligatorio para registrar la ficha.');
+            }
+        }
+        // Resto de campos no condiciona el alta de una ficha incompleta.
+        return [
+            'persona' => $persona,
+            'ficha' => $ficha,
+            'datos_fuente' => $json,
+            'clave_identidad' => $clave,
+            'numero_norm' => $norm,
+            'advertencias' => $warnings,
+        ];
+    }
+
+    public static function normalizeSource(mixed $source, ?string $birth = null): ?string
+    {
+        if ($source === null) {
+            return null;
+        }
+        if (!is_array($source) || ($source['schema_version'] ?? null) !== '1.0'
+            || array_diff(array_keys($source), ['schema_version', 'conyuge', 'responsabilidades']) !== []) {
+            throw Validation::invalid('datos_fuente', 'Estructura de fuente Persona o versión inválida.');
+        }
+
+        return self::encodeSource($source, $birth) ?? Json::encode(['schema_version' => '1.0']);
+    }
+
+    private static function encodeSource(array $payload, ?string $birth): ?string
+    {
         $fuente = [];
         foreach (['conyuge', 'responsabilidades'] as $section) {
             if (!array_key_exists($section, $payload) || $payload[$section] === null) {
@@ -161,51 +207,24 @@ final class PersonaInputValidator
                     }
                     $clean[$key] = $value;
                 } elseif (in_array($key, ['fecha_desde', 'otra_fecha_desde'], true)) {
-                    $clean[$key] = self::date($value, $section . '.' . $key);
+                    $field = $section . '.' . $key;
+                    $clean[$key] = self::date($value, $field);
+                    CaptureDate::ordered($clean[$key], $birth, $field, 'La fecha debe ser igual o posterior al nacimiento.');
                 } else {
                     $clean[$key] = self::nullableString($value, 500, $section . '.' . $key);
                 }
             }
             $fuente[$section] = $clean;
         }
-        $json = $fuente === [] ? null : json_encode(
+        return $fuente === [] ? null : json_encode(
             array_merge(['schema_version' => '1.0'], $fuente),
             JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
         );
-
-        // H-24 aprobada: presbiterio y sede se verifican desde la sesión en
-        // PersonaService; estos seis datos personales son obligatorios.
-        // Se validan incluso cuando se anexa una ficha a Persona existente.
-        foreach (['nombres', 'apellido_paterno', 'apellido_materno',
-                   'tipo_documento', 'numero_documento', 'telefono'] as $required) {
-            if (($persona[$required] ?? null) === null) {
-                throw Validation::invalid($required, 'Este campo es obligatorio para registrar la ficha.');
-            }
-        }
-        // Resto de campos no condiciona el alta de una ficha incompleta.
-        return [
-            'persona' => $persona,
-            'ficha' => $ficha,
-            'datos_fuente' => $json,
-            'clave_identidad' => $clave,
-            'numero_norm' => $norm,
-            'advertencias' => $warnings,
-        ];
     }
 
     public static function date(mixed $value, string $key): ?string
     {
-        if ($value === null || $value === '') {
-            return null;
-        }
-        if (!is_string($value) || preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $value) !== 1) {
-            throw Validation::invalid($key, 'Fecha debe tener formato YYYY-MM-DD.');
-        }
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-        if ($date === false || $date->format('Y-m-d') !== $value) {
-            throw Validation::invalid($key, 'Fecha calendario inexistente.');
-        }
-        return $value;
+        return CaptureDate::parse($value, $key);
     }
 
     private static function nullableString(mixed $value, int $max, string $key): ?string

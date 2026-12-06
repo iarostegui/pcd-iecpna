@@ -7,6 +7,8 @@ Reúne instrucciones para publicar la aplicación PCD en **`pcd.unobdata.com`**,
 | Archivo | Contenido |
 |---|---|
 | [instalacion-cpanel.md](instalacion-cpanel.md) | Prerrequisitos de PHP/MySQL/SSL, compilación React, API PHP, creación de BD, permisos, copia de seguridad y rollback. |
+| [instalacion-local.md](instalacion-local.md) | Arranque reproducible de PCD en Windows con WSL 2 y datos sintéticos. |
+| [manual-usuario.md](manual-usuario.md) | Guía provisional para validar captura, consulta y avance con perfiles sintéticos. |
 | [operacion-y-cierre.md](operacion-y-cierre.md) | Operación diaria, incidentes, monitoreo, respaldos, cierre de campaña y tratamiento posterior de la información. |
 
 **Advertencia:** la publicación del HTML [V2.3](../../prototypes/PCD_v2.3.html) es una **demostración** ([V2.2](../../prototypes/PCD_v2.2.html) es histórico); todavía no sustituye una instalación con autentificación y base de datos reales. Las rutas del Document Root deben verificarse en cPanel y no suponerse.

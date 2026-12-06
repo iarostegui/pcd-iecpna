@@ -39,7 +39,7 @@ final class OrganizacionController
     {
         $context = AuthMiddleware::requireSessionAndCsrf($request);
         $service = new SedeService(Db::fromEnv()->pdo());
-        $result = $service->create($context, $request->json(), $request->header('idempotency-key'));
+        $result = $service->create($context, $request->json(), $request->header('idempotency-key'), $request->requestId);
 
         Response::json($request, $result['status'], $result['body']);
     }

@@ -25,6 +25,7 @@ final class PersonaCaptureTest extends TestCase
     /** @var list<int> */ private array $personas = [];
     /** @var list<int> */ private array $fichas = [];
     /** @var list<string> */ private array $keys = [];
+    /** @var list<int> */ private array $sesiones = [];
     private int $userId;
 
     protected function setUp(): void
@@ -60,6 +61,9 @@ final class PersonaCaptureTest extends TestCase
         foreach (array_unique($this->personas) as $id) {
             $this->pdo->prepare('DELETE FROM persona WHERE id = ?')->execute([$id]);
         }
+        foreach ($this->sesiones as $id) {
+            $this->pdo->prepare('DELETE FROM sesion WHERE id = ?')->execute([$id]);
+        }
         foreach ($this->sedes as $id) {
             $this->pdo->prepare('DELETE FROM organizacion WHERE id = ?')->execute([$id]);
         }
@@ -91,6 +95,34 @@ final class PersonaCaptureTest extends TestCase
         self::assertSame(0, (int) $audit->fetchColumn());
     }
 
+    public function testIndependentDniAllocatesSuffixesAcrossSedes(): void
+    {
+        $dni = $this->dni();
+        $payload = $this->valid(['numero_documento' => $dni]);
+        $origins = [$this->ctx, $this->other, $this->other];
+        $expected = [$dni, $dni . '.1', $dni . '.2'];
+
+        foreach ($origins as $index => $context) {
+            $key = $this->newKey();
+            $result = $this->service->create($context, $payload, $key, independentDni: true)['body'];
+            $this->fichas[] = $result['ficha_id'];
+            $this->personas[] = $result['persona_id'];
+            $stmt = $this->pdo->prepare('SELECT numero_documento FROM persona WHERE id = ?');
+            $stmt->execute([$result['persona_id']]);
+            self::assertSame($expected[$index], $stmt->fetchColumn());
+            self::assertFalse($result['persona_reutilizada']);
+            $replayed = $this->service->create($context, $payload, $key, independentDni: true)['body'];
+            ksort($result);
+            ksort($replayed);
+            self::assertSame($result, $replayed);
+        }
+        $lookup = $this->service->dniMatches($this->ctx, ['numero_documento' => $dni]);
+        self::assertTrue($lookup['otra_sede']);
+        self::assertSame([$dni], array_column($lookup['local'], 'numero_documento'));
+        $consultation = $this->service->list($this->ctx, [], ['tipo_documento' => 'DNI', 'numero_documento' => $dni . '.1']);
+        self::assertSame(array_reverse($expected), array_column($consultation['items'], 'numero_documento'));
+    }
+
     public function testIdempotencyReturnsSameFichaWithoutNewInsert(): void
     {
         $payload = $this->valid(['tipo_documento' => 'OTRO', 'numero_documento' => 'FAKE-001', 'nombres' => 'SINTETICO']);
@@ -98,11 +130,17 @@ final class PersonaCaptureTest extends TestCase
         $first = $this->service->create($this->ctx, $payload, $key)['body'];
         $this->fichas[] = $first['ficha_id'];
         $this->personas[] = $first['persona_id'];
-        $second = $this->service->create($this->ctx, $payload, $key)['body'];
+        $retryContext = $this->context($this->ctx->usuarioId, $this->ctx->presbiterioId, $this->ctx->sedeId, 'DIGITADOR');
+        $second = $this->service->create($retryContext, $payload, $key)['body'];
         self::assertSame($first['ficha_id'], $second['ficha_id']);
-        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM ficha WHERE id = ?');
+        $stmt = $this->pdo->prepare('SELECT f.sesion_origen_id, f.created_by, f.created_at, s.usuario_id
+            FROM ficha f JOIN sesion s ON s.id = f.sesion_origen_id WHERE f.id = ?');
         $stmt->execute([$first['ficha_id']]);
-        self::assertSame(1, (int) $stmt->fetchColumn());
+        $origin = $stmt->fetch(PDO::FETCH_ASSOC);
+        self::assertSame($this->ctx->sesionId, (int) $origin['sesion_origen_id']);
+        self::assertSame($this->ctx->usuarioId, (int) $origin['created_by']);
+        self::assertSame($this->ctx->usuarioId, (int) $origin['usuario_id']);
+        self::assertNotEmpty($origin['created_at']);
     }
 
     public function testSameKeyWithDifferentPayloadReturns409(): void
@@ -201,7 +239,14 @@ final class PersonaCaptureTest extends TestCase
 
     private function context(int $userId, int $presbId, ?int $sedeId, string $role): SessionContext
     {
-        return new SessionContext(1, $userId, 'PRUEBA-I02', 'Usuario sintético',
+        $statement = $this->pdo->prepare('INSERT INTO sesion
+            (usuario_id, presbiterio_id, sede_id, session_ref_hash, fecha_login, auth_version_al_ingreso)
+            VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP(6), 1)');
+        $statement->execute([$userId, $presbId, $sedeId, bin2hex(random_bytes(32))]);
+        $sessionId = (int) $this->pdo->lastInsertId();
+        $this->sesiones[] = $sessionId;
+
+        return new SessionContext($sessionId, $userId, 'PRUEBA-I02', 'Usuario sintético',
             $role, $presbId, 'Presbiterio test', $sedeId, 'Sede test',
             '2026-11-02 12:00:00', '2026-11-02 12:00:00', null);
     }

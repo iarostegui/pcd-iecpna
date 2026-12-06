@@ -12,7 +12,7 @@ interface Props {
   notice: string | null;
   onSearch: (query: string) => void;
   onSelectSede: (sedeId: number) => Promise<void>;
-  onCreateSede: (nombre: string, referencia: string | null) => Promise<void>;
+  onCreateSede: (nombre: string, referencia: string | null, ubigeo?: string) => Promise<void>;
   onChangePresbiterio: (presbiterioId: number) => Promise<void>;
   onLogout: () => Promise<void>;
 }
@@ -35,6 +35,9 @@ export default function ContextScreen({
   const [showNewSede, setShowNewSede] = useState(false);
   const [nombre, setNombre] = useState('');
   const [referencia, setReferencia] = useState('');
+  const [ubigeo, setUbigeo] = useState('');
+  const canCreate = auth.perfil === 'ADMIN' || (auth.perfil === 'DIGITADOR' && !auth.cr001_activo);
+  const ubigeoValid = /^(?:[0-9]{2}|[0-9]{4}|[0-9]{6})$/.test(ubigeo);
   const [presbiterioDestino, setPresbiterioDestino] = useState(String(auth.presbiterio_id));
 
   const presbiterioNombre =
@@ -44,10 +47,10 @@ export default function ContextScreen({
 
   async function handleCreate(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (nombre.trim().length < 2) {
+    if (!canCreate || nombre.trim().length < 2 || (auth.cr001_activo && !ubigeoValid)) {
       return;
     }
-    await onCreateSede(nombre.trim(), referencia.trim() === '' ? null : referencia.trim());
+    await onCreateSede(nombre.trim(), referencia.trim() === '' ? null : referencia.trim(), auth.cr001_activo ? ubigeo : undefined);
   }
 
   return (
@@ -117,13 +120,13 @@ export default function ContextScreen({
             <h2 id="sede-title">Sede de digitación</h2>
             <p className="muted">Selecciona una sede existente o crea una nueva sin aprobación.</p>
           </div>
-          <button
+          {canCreate && <button
             className="btn soft"
             type="button"
             onClick={() => setShowNewSede((value) => !value)}
           >
             {showNewSede ? 'Cancelar nueva sede' : 'Nueva sede'}
-          </button>
+          </button>}
         </div>
 
         <label className="field" htmlFor="sede-search">
@@ -173,7 +176,7 @@ export default function ContextScreen({
           </p>
         )}
 
-        {showNewSede && (
+        {canCreate && showNewSede && (
           <form className="stack new-sede" onSubmit={(event) => void handleCreate(event)} noValidate>
             <h3>Agregar nueva sede</h3>
             <p className="muted">Quedará vinculada al presbiterio autenticado; no hay aprobación de supervisor.</p>
@@ -204,7 +207,14 @@ export default function ContextScreen({
                 disabled={submitting}
               />
             </label>
-            <button className="btn primary" type="submit" disabled={submitting || nombre.trim().length < 2}>
+            {auth.cr001_activo && (
+              <label className="field">
+                <span>Código UBIGEO</span>
+                <input inputMode="numeric" value={ubigeo} maxLength={6}
+                  onChange={(event) => setUbigeo(event.target.value)} disabled={submitting} required />
+              </label>
+            )}
+            <button className="btn primary" type="submit" disabled={submitting || nombre.trim().length < 2 || (auth.cr001_activo && !ubigeoValid)}>
               {submitting ? 'Guardando…' : 'Crear y seleccionar'}
             </button>
           </form>
