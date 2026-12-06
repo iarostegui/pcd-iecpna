@@ -619,3 +619,35 @@ select {
   flex-wrap: wrap;
   justify-content: space-between;
 }
+
+
+/* Responsive: align capture controls without changing behavior. */
+.capture-grid > *, .capture-grid .stack { min-width: 0; }
+.capture-form input:not([type="checkbox"]):not([type="radio"]),
+.capture-form select { min-width: 0; max-width: 100%; min-height: 44px; }
+.capture-form .required-mark::after { content: '\00a0*'; white-space: nowrap; }
+.capture-grid label > span { overflow-wrap: break-word; }
+.capture-group legend { max-width: 100%; overflow-wrap: anywhere; }
+.capture-grid .stack { overflow-wrap: anywhere; }
+.work-header > *, .row > *, .task-toolbar > * { min-width: 0; }
+.report-scroll { max-width: 100%; min-width: 0; }
+.task-toolbar { flex-wrap: wrap; }
+@media (min-width: 600px) {
+  .capture-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .capture-grid > div > label:not(.capture-check) > span:first-child,
+  .capture-grid > label:not(.capture-check) > span:first-child {
+    min-height: 2.8em;
+    display: block;
+  }
+}
+@media (min-width: 1024px) {
+  .work-shell { width: min(100%, 1160px); }
+  .capture-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 599px) {
+  .capture-grid { grid-template-columns: minmax(0, 1fr); }
+  .work-shell { padding-inline: .75rem; }
+  .work-shell .card { padding-inline: .85rem; }
+  .capture-group { padding-inline: .7rem; }
+  .facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+}
