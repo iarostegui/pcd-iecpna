@@ -35,6 +35,13 @@ type DniMatches = { local: DniMatch[]; otra_sede: boolean };
 type Ubigeo = { codigo: string; nombre: string; padre_codigo: string | null; tipo: string };
 type Catalogo = { categoria: string; codigo: string; etiqueta: string; orden: number };
 type SaveResult = { ficha_id: number; persona_id: number; persona_reutilizada: boolean; advertencias?: string[] };
+
+function saveConfirmation(result: SaveResult): string {
+  const identity = result.persona_reutilizada ? 'Se reutilizó la identidad existente.' : 'Nueva Persona.';
+  const warnings = result.advertencias?.filter(message => !message.startsWith('C.E. capturado sin consulta de identidad en Migraciones')) ?? [];
+  return [`Ficha #${result.ficha_id} registrada. Persona #${result.persona_id}.`, identity, ...warnings].join(' ');
+}
+
 type PersonaPage = { pagina: number; tamano: number; total: number; items: Array<{
   id: number; ficha_id: number; nombres: string | null; apellido_paterno: string | null;
   apellido_materno: string | null; presbiterio_id: number;
@@ -282,8 +289,7 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
       const response = await api.post<SaveResult>('/personas/registro', buildPayload(), { 'Idempotency-Key': idem.current });
       idem.current = null;
       if (onSaved) {
-        const identity = response.persona_reutilizada ? 'Se reutilizó la identidad existente.' : 'Nueva Persona.';
-        onSaved([`Ficha #${response.ficha_id} registrada. Persona #${response.persona_id}.`, identity, ...response.advertencias ?? []].join(' '));
+        onSaved(saveConfirmation(response));
         return;
       }
       setSaved(response);
@@ -419,9 +425,7 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
         {error && <p role="alert" className="notice warn">{error}</p>}
         {saved && <p className="muted">Para evitar registros duplicados, pulsa «Nueva captura» antes de registrar otra ficha.</p>}
         {saved && <p role="status" className="notice info">
-          Ficha #{saved.ficha_id} registrada. Persona #{saved.persona_id}.
-          {saved.persona_reutilizada ? ' Se reutilizó la identidad existente.' : ' Nueva Persona.'}
-          {saved.advertencias?.length ? ` ${saved.advertencias.join(' ')}` : ''}
+          {saveConfirmation(saved)}
         </p>}
         <div className="row">
           <button className="btn primary" type="submit" disabled={busy || Boolean(saved) || (!edit && auth.sede_id === null) || auth.perfil === 'REPORTES'}>{busy ? 'Guardando…' : saved ? 'Ficha registrada' : edit ? 'Guardar cambios' : 'Registrar ficha'}</button>
