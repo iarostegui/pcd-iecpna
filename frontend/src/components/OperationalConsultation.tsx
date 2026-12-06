@@ -1,3 +1,4 @@
+import { dateRangeError } from '../lib/dates';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api/client';
 import type { AuthMe } from '../api/types';
@@ -99,7 +100,13 @@ export default function OperationalConsultation({ auth, initialFichaId }: { auth
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const criteria = Object.fromEntries(Array.from(new FormData(event.currentTarget), ([field, value]) =>
+    const data = new FormData(event.currentTarget);
+    const rangeError = dateRangeError(data);
+    if (rangeError) {
+      setError(rangeError);
+      return;
+    }
+    const criteria = Object.fromEntries(Array.from(data, ([field, value]) =>
       [field, String(value).trim()]).filter(([, value]) => Boolean(value)));
     setSearching(false);
     setNotice('');
@@ -167,26 +174,26 @@ export default function OperationalConsultation({ auth, initialFichaId }: { auth
       {page?.total === 0 && <p>{filters === null ? 'Aún no tienes fichas registradas hoy.' : 'No se encontraron fichas.'}</p>}
       {page && page.total > 0 && <>
         <div className="fichas-grid-scroll" role="region" aria-label="Grilla de fichas" tabIndex={0}>
-          <table className="fichas-grid" aria-label={filters === null ? 'Mis fichas de hoy' : 'Resultados de búsqueda'}>
-            <thead>
-              <tr>
-                <th scope="col">Ficha</th>
-                <th scope="col">Fecha y hora</th>
-                <th scope="col">Entidad</th>
-                <th scope="col">Documento</th>
-                <th scope="col">Nombres y apellidos</th>
-                <th scope="col">Acciones</th>
+          <table role="table" className="fichas-grid adaptive-table" aria-label={filters === null ? 'Mis fichas de hoy' : 'Resultados de búsqueda'}>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Ficha</th>
+                <th role="columnheader" scope="col">Fecha y hora</th>
+                <th role="columnheader" scope="col">Entidad</th>
+                <th role="columnheader" scope="col">Documento</th>
+                <th role="columnheader" scope="col">Nombres y apellidos</th>
+                <th role="columnheader" scope="col">Acciones</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {page.items.map(row => (
-                <tr key={row.ficha_id}>
-                  <th scope="row">#{row.ficha_id}</th>
-                  <td><time dateTime={row.created_at}>{date.format(new Date(row.created_at))}</time></td>
-                  <td>{entity[row.tipo_ficha]}</td>
-                  <td>{row.numero_documento ? `${row.tipo_documento ?? ''} ${row.numero_documento}`.trim() : '—'}</td>
-                  <td>{[row.nombres, row.apellido_paterno, row.apellido_materno].filter(Boolean).join(' ') || '—'}</td>
-                  <td>
+                <tr role="row" key={row.ficha_id}>
+                  <th role="rowheader" scope="row" data-column="Ficha">#{row.ficha_id}</th>
+                  <td role="cell" data-column="Fecha y hora"><time dateTime={row.created_at}>{date.format(new Date(row.created_at))}</time></td>
+                  <td role="cell" data-column="Entidad">{entity[row.tipo_ficha]}</td>
+                  <td role="cell" data-column="Documento">{row.numero_documento ? `${row.tipo_documento ?? ''} ${row.numero_documento}`.trim() : '—'}</td>
+                  <td role="cell" data-column="Nombres y apellidos">{[row.nombres, row.apellido_paterno, row.apellido_materno].filter(Boolean).join(' ') || '—'}</td>
+                  <td role="cell" data-column="Acciones">
                     <div className="fichas-grid-actions">
                       <button type="button" className="btn soft" disabled={busy} aria-label={`Ver ficha #${row.ficha_id}`}
                         onClick={() => void open(row.ficha_id)}>Ver</button>

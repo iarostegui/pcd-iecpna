@@ -54,3 +54,9 @@ MySQL reporta `BLOCKED`.
 ## I02 (PR #5, Draft)
 - `api/i02.php`: runner HTTP sobre PHP 8.2/MySQL 8 con datos sintéticos, idempotencia y pruebas paralelas (carreras), integrado en GitHub Actions.
 - Las pruebas I02 no sustituyen H-24, H-14, H-40 ni revisión institucional.
+
+## Responsive y fechas
+
+- `php tests/api/fechas-unit.php` verifica bordes de calendario y medianoche en Lima sin base.
+- [Matriz y procedimiento](../docs/05-pruebas/responsive-fechas.md).
+- `node tests/browser/responsive.cjs` requiere Playwright resoluble por Node, Chromium y el frontend en el puerto 8082. Intercepta API con datos sintéticos. Se puede configurar `PCD_BROWSER_URL`, `PCD_CHROMIUM_BIN` y `PCD_EVIDENCE`.

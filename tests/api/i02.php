@@ -211,6 +211,23 @@ try {
 
     $date = $lim->send('POST', '/personas', ['fecha_nacimiento' => '2026-02-30'], pcdKey());
     checkI02('I02-HTTP-09', $date['code'] === 422, 'fecha imposible rechazada');
+    $todayLima = new DateTimeImmutable('today', new DateTimeZone('America/Lima'));
+    foreach ([
+        ['fecha_nacimiento' => $todayLima->format('Y-m-d')],
+        ['fecha_papel' => '0226-06-02'],
+        ['fecha_condicion' => '1990-01-01', 'fecha_nacimiento' => '2001-01-01'],
+        ['responsabilidades' => ['fecha_desde' => '1900-02-29']],
+        ['responsabilidades' => ['otra_fecha_desde' => '20266-06-02']],
+    ] as $index => $input) {
+        $result = $lim->send('POST', '/personas/registro', h24($input), pcdKey());
+        $field = array_key_first($input);
+        if ($field === 'responsabilidades') {
+            $field .= '.' . array_key_first($input['responsabilidades']);
+        }
+        checkI02('FECHA-PER-' . $index, $result['code'] === 422
+            && ($result['body']['error']['details']['campo'] ?? null) === $field,
+            'API rechaza fecha de captura e identifica el campo');
+    }
     $extra = $lim->send('POST', '/personas', ['subtipo_documento' => 'PROHIBIDO'], pcdKey());
     checkI02('I02-HTTP-10', $extra['code'] === 422, 'propiedad fuera de contrato');
     $missing = $lim->send('POST', '/personas', h24(['telefono' => '']), pcdKey());
@@ -295,6 +312,20 @@ try {
     )) === [403], 'REPORTES conserva acceso solo a funciones de informes');
 
     $fichaPath = '/fichas/' . $second['body']['ficha_id'];
+    $groupDate = $lim->send('POST', '/personas/' . $first['body']['persona_id'] . '/grupos', [
+        'tipo_documento' => 'DNI', 'numero_documento' => $dni,
+        'fecha_inicio' => $todayLima->format('Y-m-d'),
+    ], pcdKey());
+    checkI02('FECHA-GC-HTTP', $groupDate['code'] === 422
+        && ($groupDate['body']['error']['details']['campo'] ?? null) === 'fecha_inicio',
+        'API rechaza hoy al vincular un líder de la misma sede');
+    $sourceDate = $tru->send('PATCH', $fichaPath, ['version' => 1, 'datos_fuente' => [
+        'schema_version' => '1.0', 'responsabilidades' => ['fecha_desde' => '2000-01-01'],
+    ]]);
+    checkI02('FECHA-PER-PATCH', $sourceDate['code'] === 422
+        && ($sourceDate['body']['error']['details']['campo'] ?? null) === 'responsabilidades.fecha_desde',
+        'API impide que una responsabilidad preceda al nacimiento de la ficha');
+
     $changes = ['version' => 1, 'datos_fuente' => ['schema_version' => '1.0',
         'responsabilidades' => ['es_pastor_sede' => false]], 'observaciones' => 'CORRECCIÓN SINTÉTICA'];
     $denied = $lim->send('PATCH', $fichaPath, $changes);

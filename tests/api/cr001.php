@@ -96,6 +96,11 @@ $digitador = $auth->createSession(
 $gc = $document + ['nombre' => 'Grupo sintético', 'capacidad' => 12, 'cantidad_integrantes_aprox' => 4, 'grupo_ya_existe' => false];
 expectStatus(409, fn () => $groups->create($digitador, $homonym['body']['persona_id'], $gc, $key . '-wrong'), 'I03-01 no vincula al homónimo');
 $before = $persona->detail($otherDigitador, $personId);
+$todayLima = (new DateTimeImmutable('today', new DateTimeZone('America/Lima')))->format('Y-m-d');
+expectStatus(422, fn () => $groups->create($digitador, $personId, $gc + ['fecha_inicio' => $todayLima], $key . '-date'),
+    'FECHA-GC-01 rechaza hoy en Lima');
+expectStatus(422, fn () => $groups->create($digitador, $personId, $gc + ['fecha_papel' => '0226-06-02'], $key . '-paper-date'),
+    'FECHA-GC-02 rechaza año fuera del rango');
 $saved = $groups->create($digitador, $personId, $gc, $key . '-gc');
 check($before === $persona->detail($otherDigitador, $personId), 'I03-03 conserva Persona ajena');
 $stmt = $pdo->prepare('SELECT capacidad, cantidad_integrantes_aprox, f.sede_id, f.created_by, f.sesion_origen_id

@@ -234,7 +234,7 @@ select {
 }
 
 .work-shell {
-  width: min(100%, 980px);
+  width: min(100%, 88rem);
   margin: 0 auto;
   padding: clamp(1.5rem, 4vw, 3.5rem) 1.25rem 4rem;
 }
@@ -529,13 +529,12 @@ select {
 .capture-form input:focus, .capture-form select:focus { outline: 2px solid #3978c5; outline-offset: 1px; }
 .capture-group { border: 1px solid #d5dde6; border-radius: .7rem; padding: 1rem; min-width: 0; }
 .capture-group legend { font-weight: 700; padding: 0 .3rem; }
-.capture-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: .85rem; }
 .capture-form .capture-check { display: flex; flex-direction: row; align-items: center; gap: .55rem; }
 .capture-check input { width: auto; }
 .capture-recent { margin-top: 1.2rem; border-top: 1px solid #dde4ed; padding-top: .8rem; }
 .capture-recent ul { margin: .5rem 0 0; padding-left: 1.4rem; }
 .capture-recent li { padding: .2rem 0; overflow-wrap: anywhere; }
-@media (max-width: 390px) { .capture-group { padding: .7rem; } .capture-grid { grid-template-columns: minmax(0, 1fr); } }
+
 
 .report-scroll {
   overflow-x: auto;
@@ -618,4 +617,90 @@ select {
 .fichas-pagination {
   flex-wrap: wrap;
   justify-content: space-between;
+}
+
+/* Shared form grid. Each functional row owns its track proportions. */
+.capture-grid, .capture-row {
+  --tracks: minmax(0, 1fr);
+  display: grid;
+  grid-template-columns: var(--tracks);
+  gap: .75rem 1rem;
+  align-items: end;
+}
+.capture-grid > *, .capture-row > *, .capture-card label { min-inline-size: 0; }
+.capture-card { min-inline-size: 0; }
+.capture-rows { display: grid; gap: 1rem; }
+.capture-cluster { display: grid; gap: .65rem; }
+.capture-card :is(input:not([type=checkbox]), select, textarea),
+.capture-grid :is(input, select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  font: inherit;
+}
+.group-notes textarea { min-block-size: 5rem; resize: vertical; }
+.capture-card h3, .capture-card .group-fields > p { margin: 0; }
+.group-fields > .btn, .capture-row > .lookup-button { justify-self: start; }
+.lookup-button { min-block-size: 44px; }
+.lookup-result {
+  padding: .5rem .8rem;
+  border-inline-start: 2px solid #b3c9e2;
+  overflow-wrap: anywhere;
+}
+.lookup-result p, .lookup-result ul { margin-block: .25rem; }
+.lookup-result button { justify-self: start; }
+.lookup-result li button { margin: .25rem; }
+.field-error { color: #8a1f1f; margin: .35rem 0 0; font-size: .875rem; }
+.capture-indicators { display: flex; flex-wrap: wrap; column-gap: 1rem; row-gap: .5rem; }
+.capture-form .capture-check { min-block-size: 44px; }
+.capture-form .capture-check input { inline-size: auto; }
+.capture-card .required-mark::after { content: '\00a0*'; white-space: nowrap; }
+form fieldset { min-inline-size: 0; }
+.report-scroll, .fichas-grid-scroll { max-inline-size: 100%; overflow-x: auto; }
+.report-scroll table { inline-size: 100%; }
+
+@media (min-width: 40rem) {
+  .capture-grid, .capture-row { --tracks: repeat(2, minmax(0, 1fr)); }
+  .capture-row--document { --tracks: minmax(0, 2fr) minmax(0, 3fr); }
+  .capture-row--contact { --tracks: minmax(0, 1fr) minmax(0, 2fr); }
+  .capture-row--condition { --tracks: minmax(0, 2fr) minmax(0, 1fr); }
+  .capture-row--dated-description, .capture-row--location {
+    --tracks: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .capture-row--group-name:has(.lookup-button) { --tracks: minmax(0, 1fr) auto; }
+  .capture-row--long, .capture-row--group-name, .capture-row--date { --tracks: minmax(0, 1fr); }
+  .capture-row--date input { max-inline-size: 15rem; }
+}
+
+@media (min-width: 70rem) {
+  .capture-grid, .capture-row--three { --tracks: repeat(3, minmax(0, 1fr)); }
+  .capture-row--document { --tracks: minmax(0, 1fr) minmax(0, 2fr); }
+  .capture-row--document:has(.lookup-button) {
+    --tracks: minmax(0, 1fr) minmax(0, 2fr) auto;
+  }
+  .capture-row--demographics { --tracks: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); }
+  .capture-row--metrics { --tracks: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1.15fr); }
+
+}
+
+@media (max-width: 39.99rem) {
+  .work-shell { padding-inline: .65rem; }
+  .work-shell .card, .capture-group { padding-inline: .7rem; }
+  .facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+  .adaptive-table, .adaptive-table tbody, .adaptive-table caption { display: block; }
+  .adaptive-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .adaptive-table tr { display: grid; padding: .45rem; border-block-end: 1px solid #d5dde6; }
+  .adaptive-table [data-column] {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: .4rem;
+    min-width: 0;
+    padding: .3rem 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+  .adaptive-table [data-column]::before { content: attr(data-column); font-weight: 600; }
+  .adaptive-table time { white-space: normal; }
 }

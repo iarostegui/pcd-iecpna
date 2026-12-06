@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Pcd\Service;
 
-use DateTimeImmutable;
+use Pcd\Support\CaptureDate;
 use Pcd\Support\Json;
 use Pcd\Support\Validation;
 
@@ -134,7 +134,15 @@ final class PersonaInputValidator
             throw Validation::invalid('correo', 'Formato de correo inválido.');
         }
 
-        $json = self::encodeSource($payload);
+        $birth = $persona['fecha_nacimiento'] ?? null;
+        $json = self::encodeSource($payload, $birth);
+        $paper = $ficha['fecha_papel'] ?? null;
+        foreach ([
+            'fecha_papel' => $paper,
+            'fecha_condicion' => $persona['fecha_condicion'] ?? null,
+        ] as $field => $value) {
+            CaptureDate::ordered($value ?: null, $birth, $field, 'La fecha debe ser igual o posterior al nacimiento.');
+        }
 
         // H-24 aprobada: presbiterio y sede se verifican desde la sesión en
         // PersonaService; estos seis datos personales son obligatorios.
@@ -156,7 +164,7 @@ final class PersonaInputValidator
         ];
     }
 
-    public static function normalizeSource(mixed $source): ?string
+    public static function normalizeSource(mixed $source, ?string $birth = null): ?string
     {
         if ($source === null) {
             return null;
@@ -166,10 +174,10 @@ final class PersonaInputValidator
             throw Validation::invalid('datos_fuente', 'Estructura de fuente Persona o versión inválida.');
         }
 
-        return self::encodeSource($source) ?? Json::encode(['schema_version' => '1.0']);
+        return self::encodeSource($source, $birth) ?? Json::encode(['schema_version' => '1.0']);
     }
 
-    private static function encodeSource(array $payload): ?string
+    private static function encodeSource(array $payload, ?string $birth): ?string
     {
         $fuente = [];
         foreach (['conyuge', 'responsabilidades'] as $section) {
@@ -199,7 +207,9 @@ final class PersonaInputValidator
                     }
                     $clean[$key] = $value;
                 } elseif (in_array($key, ['fecha_desde', 'otra_fecha_desde'], true)) {
-                    $clean[$key] = self::date($value, $section . '.' . $key);
+                    $field = $section . '.' . $key;
+                    $clean[$key] = self::date($value, $field);
+                    CaptureDate::ordered($clean[$key], $birth, $field, 'La fecha debe ser igual o posterior al nacimiento.');
                 } else {
                     $clean[$key] = self::nullableString($value, 500, $section . '.' . $key);
                 }
@@ -214,17 +224,7 @@ final class PersonaInputValidator
 
     public static function date(mixed $value, string $key): ?string
     {
-        if ($value === null || $value === '') {
-            return null;
-        }
-        if (!is_string($value) || preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $value) !== 1) {
-            throw Validation::invalid($key, 'Fecha debe tener formato YYYY-MM-DD.');
-        }
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-        if ($date === false || $date->format('Y-m-d') !== $value) {
-            throw Validation::invalid($key, 'Fecha calendario inexistente.');
-        }
-        return $value;
+        return CaptureDate::parse($value, $key);
     }
 
     private static function nullableString(mixed $value, int $max, string $key): ?string

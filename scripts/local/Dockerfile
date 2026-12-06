@@ -22,6 +22,7 @@ WORKDIR /pcd
 COPY database/referencias/ubigeo-20261104 ./database/referencias/ubigeo-20261104
 COPY scripts/i02/importar-ubigeo.php ./scripts/i02/
 COPY scripts/bootstrap-provision.php scripts/local/router.php ./
+COPY scripts/local/auditar-fechas.php ./scripts/local/
 RUN mv bootstrap-provision.php scripts/
 COPY --from=frontend /src/dist ./www
 USER www-data
