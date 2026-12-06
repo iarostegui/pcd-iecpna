@@ -84,6 +84,22 @@ async function main() {
         rows.push(`${tag},${name},${metrics.width},${metrics.dpr},${metrics.scrollWidth - metrics.width},OK`);
       }
 
+      async function checkRow(locators, horizontal) {
+        const boxes = await Promise.all(locators.map(locator => locator.boundingBox()));
+        assert.ok(boxes.every(box => box && box.width >= 100 && box.height >= 40), `${tag}: controles legibles`);
+        for (let i = 1; i < boxes.length; i++) {
+          const previous = boxes[i - 1];
+          const next = boxes[i];
+          if (horizontal) {
+            assert.ok(Math.abs(next.y - previous.y) <= 2 && next.x >= previous.x + previous.width,
+              `${tag}: controles alineados de izquierda a derecha`);
+          } else {
+            assert.ok(next.y >= previous.y + previous.height, `${tag}: controles en orden vertical`);
+          }
+        }
+        return boxes;
+      }
+
       await page.goto(origin);
       await page.locator('input[type=password]').waitFor();
       await capture('login');
@@ -98,6 +114,20 @@ async function main() {
       await page.locator('[name=numero_documento]').fill(person.numero_documento);
       await page.getByRole('button', { name: 'Verificar DNI' }).click();
       await page.getByText('Hay fichas con este DNI en tu sede.').waitFor();
+      const [documentBox] = await checkRow([
+        page.locator('fieldset select').first(), page.locator('[name=numero_documento]'),
+        page.getByRole('button', { name: 'Verificar DNI' }),
+      ], width >= 768);
+      const names = ['nombres', 'apellido_paterno', 'apellido_materno'].map(field => page.locator(`[name=${field}]`));
+      const [firstNameBox] = await checkRow(names, width >= 768);
+      const resultBox = await page.getByText('Hay fichas con este DNI en tu sede.').locator('..').boundingBox();
+      assert.ok(resultBox.y >= documentBox.y + documentBox.height && firstNameBox.y >= resultBox.y + resultBox.height,
+        `${tag}: resultado independiente entre documento y nombres`);
+      await names[0].focus();
+      await page.keyboard.press('Tab');
+      assert.ok(await names[1].evaluate(input => input === document.activeElement));
+      await page.keyboard.press('Tab');
+      assert.ok(await names[2].evaluate(input => input === document.activeElement));
       await capture('persona-dni');
       await page.getByRole('button', { name: 'Registrar nueva ficha' }).click();
       for (const [field, value] of Object.entries({ nombres: person.nombres, apellido_paterno: person.apellido_paterno,
@@ -139,6 +169,13 @@ async function main() {
       await page.locator('[name=nombre]').fill('GC DE PRUEBA');
       await page.getByRole('button', { name: 'Verificar grupo y líder' }).click();
       await page.getByText('GC DE PRUEBA · PERSONA DE PRUEBA').waitFor();
+      const fields = keys => keys.map(field => page.locator(`[name=${field}]`));
+      const statusBoxes = await checkRow(fields(['grupo_ya_existe', 'estado_gc', 'tipo_gc']), width >= 768);
+      const nameBox = await page.locator('[name=nombre]').boundingBox();
+      assert.ok(nameBox.y >= statusBoxes[2].y + statusBoxes[2].height);
+      if (width >= 768) assert.ok(nameBox.width > statusBoxes[2].width * 1.5);
+      await checkRow(fields(['direccion_lugar', 'referencia']), width >= 768);
+      await checkRow(fields(['capacidad', 'cantidad_integrantes_aprox', 'es_matrimonios']), width >= 768);
       const groupDate = page.locator('[name=fecha_inicio]');
       await groupDate.fill('2026-12-06');
       await page.getByRole('button', { name: 'Guardar ficha de líder' }).click();

@@ -637,27 +637,11 @@ select {
   flex: 1 1 10rem;
   max-inline-size: 24rem;
 }
-.capture-grid > .capture-wide { flex-basis: 17rem; max-inline-size: 36rem; }
-.capture-grid > .capture-full,
-.capture-grid > .lookup-result,
-.group-fields > h3,
-.group-fields > p {
-  flex-basis: 100%;
-  max-inline-size: none;
-  margin-block: 0;
+.lookup-result {
+  padding: .35rem .65rem;
+  border-inline-start: 2px solid #d5dde6;
+  overflow-wrap: anywhere;
 }
-.capture-grid > .capture-lookup {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: .4rem .65rem;
-  flex-basis: 19rem;
-  max-inline-size: 36rem;
-}
-.capture-lookup > label { flex: 1 1 10rem; }
-.capture-grid .btn { min-width: 0; white-space: normal; }
-.lookup-button { min-height: 44px; }
-.capture-grid .lookup-result { padding: .25rem .65rem; border-inline-start: 2px solid #d5dde6; }
 .lookup-result p, .lookup-result ul { margin-block: .25rem; }
 .field-error { color: #8a1f1f; margin: .35rem 0 0; font-size: .875rem; }
 [aria-invalid="true"] { outline: 1px solid #8a1f1f; }
@@ -666,8 +650,6 @@ select {
   min-width: 0;
   min-height: 44px;
 }
-.group-fields > h3:not(:first-child) { padding-top: .4rem; }
-.group-fields > button[type="submit"] { flex: 0 1 auto; }
 .card, .fichas-grid td, .report-scroll td { overflow-wrap: anywhere; }
 @media (max-width: 599px) {
   .work-shell .card { padding-inline: .8rem; }
@@ -679,7 +661,6 @@ select {
 .report-scroll, .fichas-grid-scroll { overscroll-behavior-inline: contain; }
 form fieldset { min-inline-size: 0; }
 
-.capture-grid > .capture-compact { flex-basis: 10rem; max-inline-size: 14rem; }
 .lookup-result > .btn { justify-self: start; }
 .lookup-result li > .btn { margin: .25rem .4rem; }
 
@@ -710,4 +691,47 @@ form fieldset { min-inline-size: 0; }
   }
   .adaptive-table [data-column]::before { content: attr(data-column); font-weight: 600; }
   .adaptive-table time { white-space: normal; }
+}
+
+/* Each row keeps its own reading order and adapts to the form's available width. */
+.capture-rows { display: grid; gap: 1rem; container-type: inline-size; }
+.capture-cluster { display: grid; gap: .65rem; min-width: 0; }
+.capture-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: .75rem 1rem;
+  max-inline-size: 56rem;
+}
+.capture-row > *, .capture-row label { min-inline-size: 0; }
+.capture-row select, .capture-row input { min-inline-size: 0; max-inline-size: 100%; box-sizing: border-box; }
+.capture-row--date { max-inline-size: 14rem; }
+.capture-row--document { max-inline-size: 49rem; }
+.capture-row--contact, .capture-row--condition { max-inline-size: 38rem; }
+.capture-row--condition, .capture-row--dated-description { align-items: start; }
+.capture-row .lookup-button { min-height: 44px; justify-self: start; white-space: normal; }
+.capture-indicators { display: flex; flex-wrap: wrap; gap: .35rem 1.25rem; }
+.capture-form .capture-check { min-height: 2.5rem; }
+.capture-form .capture-check input { width: auto; }
+.group-fields > h3, .group-fields > p { margin: 0; }
+.group-fields > h3:not(:first-child) { padding-top: .45rem; }
+.group-fields > .btn { justify-self: start; }
+.group-notes { max-inline-size: 56rem; }
+.group-notes textarea { font: inherit; min-height: 5rem; resize: vertical; }
+
+@container (min-width: 29rem) {
+  .capture-row--document { grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr); }
+  .capture-row--contact { grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); }
+  .capture-row--condition { grid-template-columns: minmax(0, 1fr) minmax(0, 13rem); }
+  .capture-row--dated-description { grid-template-columns: minmax(0, 1fr) minmax(0, 13rem); }
+  .capture-row--location { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .capture-row--group-name { grid-template-columns: minmax(0, 1fr) auto; }
+}
+@container (min-width: 39rem) {
+  .capture-row--document:has(.lookup-button) {
+    grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr) auto;
+  }
+  .capture-row--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .capture-row--demographics { grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) minmax(0, 1.35fr); }
+  .capture-row--metrics { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.15fr); }
 }

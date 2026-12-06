@@ -1,6 +1,6 @@
 import { captureDateError, minimumDate, yesterdayInLima } from '../lib/dates';
 import type { EditableFicha } from './OperationalConsultation';
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api } from '../api/client';
 import type { AuthMe } from '../api/types';
 
@@ -40,38 +40,58 @@ type PersonaPage = { pagina: number; tamano: number; total: number; items: Array
   apellido_materno: string | null; presbiterio_id: number;
 }> };
 
-const groups: { title: string; fields: { key: Field; label: string; type?: string }[] }[] = [
-  { title: '1. Datos personales', fields: [
-    { key: 'tipo_documento', label: 'Tipo de documento' },
-    { key: 'numero_documento', label: 'Número de documento (conservar ceros)' },
-    { key: 'nombres', label: 'Nombres' },
-    { key: 'apellido_paterno', label: 'Apellido paterno' },
-    { key: 'apellido_materno', label: 'Apellido materno' },
-    { key: 'fecha_nacimiento', label: 'Fecha de nacimiento', type: 'date' },
-    { key: 'sexo_codigo', label: 'Sexo (código de ficha)' },
-    { key: 'estado_civil_codigo', label: 'Estado civil (código de ficha)' },
+type CaptureField = { key: Field; label: string; type?: string };
+type CaptureRow = { layout: string; fields: CaptureField[] };
+
+const groups: { id: string; title: string; rows: CaptureRow[] }[] = [
+  { id: 'personal', title: '1. Datos personales', rows: [
+    { layout: 'document', fields: [
+      { key: 'tipo_documento', label: 'Tipo de documento' },
+      { key: 'numero_documento', label: 'Número de documento (conservar ceros)' },
+    ] },
+    { layout: 'three', fields: [
+      { key: 'nombres', label: 'Nombres' },
+      { key: 'apellido_paterno', label: 'Apellido paterno' },
+      { key: 'apellido_materno', label: 'Apellido materno' },
+    ] },
+    { layout: 'demographics', fields: [
+      { key: 'fecha_nacimiento', label: 'Fecha de nacimiento', type: 'date' },
+      { key: 'sexo_codigo', label: 'Sexo (código de ficha)' },
+      { key: 'estado_civil_codigo', label: 'Estado civil (código de ficha)' },
+    ] },
   ] },
-  { title: '2. Contacto y dirección', fields: [
-    { key: 'telefono', label: 'Teléfono' }, { key: 'correo', label: 'Correo electrónico', type: 'email' },
-    { key: 'direccion', label: 'Dirección' },
+  { id: 'contact', title: '2. Contacto y dirección', rows: [
+    { layout: 'contact', fields: [
+      { key: 'telefono', label: 'Teléfono' },
+      { key: 'correo', label: 'Correo electrónico', type: 'email' },
+    ] },
+    { layout: 'long', fields: [{ key: 'direccion', label: 'Dirección' }] },
   ] },
-  { title: '3. Datos de la iglesia', fields: [
-    { key: 'condicion_codigo', label: 'Condición (código)' },
-    { key: 'fecha_condicion', label: 'Fecha de condición', type: 'date' },
+  { id: 'church', title: '3. Datos de la iglesia', rows: [
+    { layout: 'condition', fields: [
+      { key: 'condicion_codigo', label: 'Condición (código)' },
+      { key: 'fecha_condicion', label: 'Fecha de condición', type: 'date' },
+    ] },
   ] },
-  { title: '4. Cónyuge — sección opcional', fields: [
-    { key: 'conyuge_tipo_documento', label: 'Tipo documento del cónyuge' },
-    { key: 'conyuge_numero_documento', label: 'Número documento del cónyuge' },
-    { key: 'conyuge_nombres_apellidos', label: 'Nombres y apellidos' },
+  { id: 'spouse', title: '4. Cónyuge — sección opcional', rows: [
+    { layout: 'document', fields: [
+      { key: 'conyuge_tipo_documento', label: 'Tipo documento del cónyuge' },
+      { key: 'conyuge_numero_documento', label: 'Número documento del cónyuge' },
+    ] },
+    { layout: 'long', fields: [{ key: 'conyuge_nombres_apellidos', label: 'Nombres y apellidos' }] },
   ] },
-  { title: '5. Responsabilidad en la iglesia — sección opcional', fields: [
-    { key: 'descripcion', label: 'Descripción de responsabilidad' },
-    { key: 'fecha_desde', label: 'Desde', type: 'date' },
-    { key: 'otra_descripcion', label: 'Otra responsabilidad' },
-    { key: 'otra_fecha_desde', label: 'Desde (otra)', type: 'date' },
+  { id: 'responsibility', title: '5. Responsabilidad en la iglesia — sección opcional', rows: [
+    { layout: 'dated-description', fields: [
+      { key: 'descripcion', label: 'Descripción de responsabilidad' },
+      { key: 'fecha_desde', label: 'Desde', type: 'date' },
+    ] },
+    { layout: 'dated-description', fields: [
+      { key: 'otra_descripcion', label: 'Otra responsabilidad' },
+      { key: 'otra_fecha_desde', label: 'Desde (otra)', type: 'date' },
+    ] },
   ] },
-  { title: '6. Observaciones', fields: [
-    { key: 'observaciones', label: 'Observaciones' },
+  { id: 'notes', title: '6. Observaciones', rows: [
+    { layout: 'long', fields: [{ key: 'observaciones', label: 'Observaciones' }] },
   ] },
 ];
 
@@ -270,7 +290,7 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
       await loadRecent();
     } catch (e) {
       const field = e instanceof ApiError && typeof e.details?.campo === 'string' ? e.details.campo.split('.').at(-1) : undefined;
-      if (e instanceof ApiError && field && groups.some(group => group.fields.some(item => item.key === field && item.type === 'date'))) {
+      if (e instanceof ApiError && field && groups.some(group => group.rows.some(row => row.fields.some(item => item.key === field && item.type === 'date')))) {
         setDateErrors({ [field]: e.message });
       } else {
         setError(e instanceof ApiError ? e.message : 'No fue posible guardar la ficha.');
@@ -304,55 +324,55 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
         {groups.map(group => (
           <fieldset key={group.title} className="capture-group">
             <legend>{group.title}</legend>
-            <div className="capture-grid">
-              {group.title.startsWith('5.') && <div className="stack">
+            <div className="capture-rows">
+              {group.id === 'responsibility' && <div className="capture-indicators">
                 {indicator('es_pastor_sede', 'Pastor de Sede')}
                 {indicator('es_lider_gc_intencion', 'Líder de Grupo Crecer')}
                 {indicator('es_presbitero', 'Es presbítero')}
               </div>}
-              {group.fields.map(field => (
-                <Fragment key={field.key}><div className={
-                  field.key === 'numero_documento' ? 'capture-lookup' :
-                    ['direccion', 'correo', 'descripcion', 'otra_descripcion', 'conyuge_nombres_apellidos'].includes(field.key) ? 'capture-wide' :
-                    (field.type === 'date' || ['telefono', 'tipo_documento', 'sexo_codigo'].includes(field.key)) ? 'capture-compact' :
-                      field.key === 'observaciones' ? 'capture-full' : undefined
-                }>
-                  {field.key === 'descripcion' && indicator('tiene_responsabilidad', 'Tiene responsabilidad')}
-                  <label>
-                    <span>{field.label}{requiredFields.has(field.key) && <span className="required-mark" aria-hidden="true" />}</span>
-                    {field.key === 'tipo_documento' || field.key === 'conyuge_tipo_documento' ? (
-                      <select required={requiredFields.has(field.key)} value={form[field.key]} onChange={e => change(field.key, e.target.value)}>
-                        <option value="">{field.key === 'tipo_documento' ? 'Selecciona el tipo' : 'Sin documento'}</option>
-                        <option value="DNI">DNI</option><option value="CE">C.E.</option><option value="OTRO">OTRO</option>
-                      </select>
-                    ) : (['sexo_codigo', 'estado_civil_codigo', 'condicion_codigo'] as Field[]).includes(field.key) ? (
-                      <select value={form[field.key]} onChange={e => change(field.key, e.target.value)}>
-                        <option value="">Sin especificar</option>
-                        {catalogos.filter(item => item.categoria === ({
-                          sexo_codigo: 'SEXO', estado_civil_codigo: 'ESTADO_CIVIL',
-                          condicion_codigo: 'CONDICION',
-                        } as Record<string, string>)[field.key]).map(item => (
-                          <option key={item.codigo} value={item.codigo}>{item.etiqueta}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input required={requiredFields.has(field.key)} type={field.type ?? 'text'} value={form[field.key]}
-                        name={field.key} min={field.type === 'date' ? minimumDate : undefined}
-                        max={field.type === 'date' ? yesterdayInLima() : undefined}
-                        aria-invalid={dateErrors[field.key] ? true : undefined}
-                        aria-describedby={dateErrors[field.key] ? `error-${field.key}` : undefined}
-                        onChange={e => {
-                          change(field.key, e.target.value);
-                          if (dateErrors[field.key]) setDateErrors(current => ({ ...current, [field.key]: '' }));
-                        }} />
-                    )}
-                  </label>
-                  {dateErrors[field.key] && <p className="field-error" id={`error-${field.key}`} role="alert">{dateErrors[field.key]}</p>}
-                  {field.key === 'numero_documento' && dni &&
-                    <button className="btn soft lookup-button" type="button" disabled={lookupBusy || busy}
-                      onClick={() => void verifyDni()}>{lookupBusy ? 'Verificando DNI…' : 'Verificar DNI'}</button>}
-                </div>
-                  {field.key === 'numero_documento' && dni && (lookupError || matches) && (
+              {group.rows.map(row => (
+                <div key={row.fields[0].key} className="capture-cluster">
+                  {row.fields[0].key === 'descripcion' && indicator('tiene_responsabilidad', 'Tiene responsabilidad')}
+                  <div className={`capture-row capture-row--${row.layout}`}>
+                    {row.fields.map(field => (
+                      <div key={field.key}>
+                        <label>
+                          <span>{field.label}{requiredFields.has(field.key) && <span className="required-mark" aria-hidden="true" />}</span>
+                          {field.key === 'tipo_documento' || field.key === 'conyuge_tipo_documento' ? (
+                            <select required={requiredFields.has(field.key)} value={form[field.key]} onChange={e => change(field.key, e.target.value)}>
+                              <option value="">{field.key === 'tipo_documento' ? 'Selecciona el tipo' : 'Sin documento'}</option>
+                              <option value="DNI">DNI</option><option value="CE">C.E.</option><option value="OTRO">OTRO</option>
+                            </select>
+                          ) : (['sexo_codigo', 'estado_civil_codigo', 'condicion_codigo'] as Field[]).includes(field.key) ? (
+                            <select value={form[field.key]} onChange={e => change(field.key, e.target.value)}>
+                              <option value="">Sin especificar</option>
+                              {catalogos.filter(item => item.categoria === ({
+                                sexo_codigo: 'SEXO', estado_civil_codigo: 'ESTADO_CIVIL',
+                                condicion_codigo: 'CONDICION',
+                              } as Record<string, string>)[field.key]).map(item => (
+                                <option key={item.codigo} value={item.codigo}>{item.etiqueta}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input required={requiredFields.has(field.key)} type={field.type ?? 'text'} value={form[field.key]}
+                              name={field.key} min={field.type === 'date' ? minimumDate : undefined}
+                              max={field.type === 'date' ? yesterdayInLima() : undefined}
+                              aria-invalid={dateErrors[field.key] ? true : undefined}
+                              aria-describedby={dateErrors[field.key] ? `error-${field.key}` : undefined}
+                              onChange={e => {
+                                change(field.key, e.target.value);
+                                if (dateErrors[field.key]) setDateErrors(current => ({ ...current, [field.key]: '' }));
+                              }} />
+                          )}
+                        </label>
+                        {dateErrors[field.key] && <p className="field-error" id={`error-${field.key}`} role="alert">{dateErrors[field.key]}</p>}
+                      </div>
+                    ))}
+                    {row.fields[0].key === 'tipo_documento' && dni &&
+                      <button className="btn soft lookup-button" type="button" disabled={lookupBusy || busy}
+                        onClick={() => void verifyDni()}>{lookupBusy ? 'Verificando DNI…' : 'Verificar DNI'}</button>}
+                  </div>
+                  {row.fields[0].key === 'tipo_documento' && dni && (lookupError || matches) && (
                     <div className="stack lookup-result" aria-live="polite">
                       {lookupError && <p role="alert">No se pudo verificar el DNI. Vuelve a intentarlo.</p>}
                       {matches && matches.local.length === 0 && !matches.otra_sede && <p>DNI verificado. No se encontraron coincidencias.</p>}
@@ -373,12 +393,12 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
                       </>}
                     </div>
                   )}
-                </Fragment>
+                </div>
               ))}
-              {group.title.startsWith('2.') && (
+              {group.id === 'contact' && (
                 <>
                   {ubigeos.length === 0 && <p className="muted">Catálogo geográfico aún no cargado. Deja la ubicación sin seleccionar.</p>}
-                  {([
+                  <div className="capture-row capture-row--three">{([
                     ['ubigeo_dpto_codigo', 'Departamento', ubigeos],
                     ['ubigeo_prov_codigo', 'Provincia', provincias],
                     ['ubigeo_dist_codigo', 'Distrito', distritos],
@@ -389,7 +409,7 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
                         {values.map(value => <option key={value.codigo} value={value.codigo}>{value.nombre}</option>)}
                       </select>
                     </label>
-                  ))}
+                  ))}</div>
                 </>
               )}
             </div>
