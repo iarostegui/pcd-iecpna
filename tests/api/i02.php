@@ -211,6 +211,23 @@ try {
 
     $date = $lim->send('POST', '/personas', ['fecha_nacimiento' => '2026-02-30'], pcdKey());
     checkI02('I02-HTTP-09', $date['code'] === 422, 'fecha imposible rechazada');
+    $todayLima = new DateTimeImmutable('today', new DateTimeZone('America/Lima'));
+    foreach ([
+        ['fecha_nacimiento' => $todayLima->format('Y-m-d')],
+        ['fecha_papel' => '0226-06-02'],
+        ['fecha_condicion' => '1990-01-01', 'fecha_nacimiento' => '2001-01-01'],
+        ['responsabilidades' => ['fecha_desde' => '1900-02-29']],
+        ['responsabilidades' => ['otra_fecha_desde' => '20266-06-02']],
+    ] as $index => $input) {
+        $result = $lim->send('POST', '/personas/registro', h24($input), pcdKey());
+        $field = array_key_first($input);
+        if ($field === 'responsabilidades') {
+            $field .= '.' . array_key_first($input['responsabilidades']);
+        }
+        checkI02('FECHA-PER-' . $index, $result['code'] === 422
+            && ($result['body']['error']['details']['campo'] ?? null) === $field,
+            'API rechaza fecha de captura e identifica el campo');
+    }
     $extra = $lim->send('POST', '/personas', ['subtipo_documento' => 'PROHIBIDO'], pcdKey());
     checkI02('I02-HTTP-10', $extra['code'] === 422, 'propiedad fuera de contrato');
     $missing = $lim->send('POST', '/personas', h24(['telefono' => '']), pcdKey());

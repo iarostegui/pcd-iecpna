@@ -55,3 +55,5 @@ Reglas:
 `bash scripts/local/arrancar.sh` prepara los servicios Docker y la base dedicada. Consulta el [manual Windows/WSL](../docs/06-despliegue/instalacion-local.md).
 
 `bash scripts/local/verificar-respaldo.sh` comprueba que el esquema y los datos de la base Docker local pueden recuperarse en una base independiente. Está incorporado a la validación CI de la instalación.
+
+- `local/actualizar-responsive.sh` actualiza el desarrollo en 8082. `local/auditar-fechas.php` lista observaciones con consultas de solo lectura. [Procedimiento](../docs/05-pruebas/responsive-fechas.md).

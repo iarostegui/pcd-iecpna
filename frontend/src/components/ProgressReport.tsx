@@ -1,3 +1,4 @@
+import { dateRangeError } from '../lib/dates';
 import { useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api/client';
 
@@ -22,7 +23,13 @@ export default function ProgressReport() {
   async function load(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = new URLSearchParams();
-    new FormData(event.currentTarget).forEach((value, key) => {
+    const data = new FormData(event.currentTarget);
+    const rangeError = dateRangeError(data);
+    if (rangeError) {
+      setError(rangeError);
+      return;
+    }
+    data.forEach((value, key) => {
       if (typeof value === 'string' && value !== '') query.set(key, value);
     });
     setBusy(true);
@@ -44,7 +51,7 @@ export default function ProgressReport() {
       <form onSubmit={(event) => void load(event)}>
         <fieldset disabled={busy}>
           <legend>Filtros opcionales</legend>
-          <div className="row wrap">
+          <div className="capture-grid filters-grid">
             <label className="field">ID de presbiterio<input name="presbiterio_id" type="number" min="1" /></label>
             <label className="field">ID de sede<input name="sede_id" type="number" min="1" /></label>
             <label className="field">ID de actor<input name="digitador_id" type="number" min="1" /></label>
@@ -59,20 +66,20 @@ export default function ProgressReport() {
       {rows?.length === 0 && <p>Sin movimientos para los filtros seleccionados.</p>}
       {rows !== null && rows.length > 0 && (
         <div className="report-scroll">
-          <table>
+          <table role="table" className="adaptive-table">
             <caption>Altas y correcciones por sede · Horas UTC</caption>
-            <thead><tr>
-              <th scope="col">Presbiterio</th><th scope="col">Sede</th><th scope="col">Persona</th>
-              <th scope="col">Líder GC</th><th scope="col">Correcciones</th>
-              <th scope="col">Última alta</th><th scope="col">Último digitador</th>
-              <th scope="col">Última corrección</th><th scope="col">Último editor</th>
+            <thead role="rowgroup"><tr role="row">
+              <th scope="col" role="columnheader">Presbiterio</th><th scope="col" role="columnheader">Sede</th><th scope="col" role="columnheader">Persona</th>
+              <th scope="col" role="columnheader">Líder GC</th><th scope="col" role="columnheader">Correcciones</th>
+              <th scope="col" role="columnheader">Última alta</th><th scope="col" role="columnheader">Último digitador</th>
+              <th scope="col" role="columnheader">Última corrección</th><th scope="col" role="columnheader">Último editor</th>
             </tr></thead>
-            <tbody>{rows.map((row) => (
-              <tr key={row.sede_id}>
-                <td>{row.presbiterio}</td><th scope="row">{row.sede}</th>
-                <td>{row.altas_persona}</td><td>{row.altas_gc}</td><td>{row.correcciones}</td>
-                <td>{row.ultima_alta ?? '—'}</td><td>{row.ultimo_digitador ?? '—'}</td>
-                <td>{row.ultima_correccion ?? '—'}</td><td>{row.ultimo_editor ?? '—'}</td>
+            <tbody role="rowgroup">{rows.map((row) => (
+              <tr role="row" key={row.sede_id}>
+                <td role="cell" data-column="Presbiterio">{row.presbiterio}</td><th role="rowheader" scope="row" data-column="Sede">{row.sede}</th>
+                <td role="cell" data-column="Persona">{row.altas_persona}</td><td role="cell" data-column="Líder GC">{row.altas_gc}</td><td role="cell" data-column="Correcciones">{row.correcciones}</td>
+                <td role="cell" data-column="Última alta">{row.ultima_alta ?? '—'}</td><td role="cell" data-column="Último digitador">{row.ultimo_digitador ?? '—'}</td>
+                <td role="cell" data-column="Última corrección">{row.ultima_correccion ?? '—'}</td><td role="cell" data-column="Último editor">{row.ultimo_editor ?? '—'}</td>
               </tr>
             ))}</tbody>
           </table>

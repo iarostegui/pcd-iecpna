@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Pcd\Service;
 
-use DateTimeImmutable;
+use Pcd\Support\CaptureDate;
 use Pcd\Support\Json;
 use Pcd\Support\Validation;
 
@@ -135,6 +135,16 @@ final class PersonaInputValidator
         }
 
         $json = self::encodeSource($payload);
+        $birth = $persona['fecha_nacimiento'] ?? null;
+        $paper = $ficha['fecha_papel'] ?? null;
+        foreach ([
+            'fecha_papel' => $paper,
+            'fecha_condicion' => $persona['fecha_condicion'] ?? null,
+            'responsabilidades.fecha_desde' => $payload['responsabilidades']['fecha_desde'] ?? null,
+            'responsabilidades.otra_fecha_desde' => $payload['responsabilidades']['otra_fecha_desde'] ?? null,
+        ] as $field => $value) {
+            CaptureDate::ordered($value ?: null, $birth, $field, 'La fecha debe ser igual o posterior al nacimiento.');
+        }
 
         // H-24 aprobada: presbiterio y sede se verifican desde la sesión en
         // PersonaService; estos seis datos personales son obligatorios.
@@ -214,17 +224,7 @@ final class PersonaInputValidator
 
     public static function date(mixed $value, string $key): ?string
     {
-        if ($value === null || $value === '') {
-            return null;
-        }
-        if (!is_string($value) || preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $value) !== 1) {
-            throw Validation::invalid($key, 'Fecha debe tener formato YYYY-MM-DD.');
-        }
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-        if ($date === false || $date->format('Y-m-d') !== $value) {
-            throw Validation::invalid($key, 'Fecha calendario inexistente.');
-        }
-        return $value;
+        return CaptureDate::parse($value, $key);
     }
 
     private static function nullableString(mixed $value, int $max, string $key): ?string

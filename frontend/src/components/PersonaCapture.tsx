@@ -1,5 +1,6 @@
+import { captureDateError, minimumDate, yesterdayInLima } from '../lib/dates';
 import type { EditableFicha } from './OperationalConsultation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api } from '../api/client';
 import type { AuthMe } from '../api/types';
 
@@ -142,6 +143,7 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
     tiene_responsabilidad: Boolean(responsibilities?.tiene_responsabilidad),
   });
   const [busy, setBusy] = useState(false);
+  const [dateErrors, setDateErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<SaveResult | null>(null);
   const [ubigeos, setUbigeos] = useState<Ubigeo[]>([]);
@@ -231,9 +233,16 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
     return payload;
   }
 
-  async function save(event: React.FormEvent): Promise<void> {
+  async function save(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (busy || saved || auth.perfil === 'REPORTES') return;
+    const errors: Record<string, string> = {};
+    for (const input of event.currentTarget.querySelectorAll<HTMLInputElement>('input[type=date]')) {
+      const message = captureDateError(input, input.name === 'fecha_nacimiento' ? '' : form.fecha_nacimiento);
+      if (message) errors[input.name] = message;
+    }
+    setDateErrors(errors);
+    if (Object.keys(errors).length) return;
     if (form.tipo_documento === 'DNI') {
       if (!dni) { setError('El DNI debe tener ocho dígitos.'); return; }
       if (!matches) { setError('Completa la verificación del DNI antes de guardar.'); return; }
@@ -260,7 +269,12 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
       setSaved(response);
       await loadRecent();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'No fue posible guardar la ficha.');
+      const field = e instanceof ApiError && typeof e.details?.campo === 'string' ? e.details.campo.split('.').at(-1) : undefined;
+      if (e instanceof ApiError && field && groups.some(group => group.fields.some(item => item.key === field && item.type === 'date'))) {
+        setDateErrors({ [field]: e.message });
+      } else {
+        setError(e instanceof ApiError ? e.message : 'No fue posible guardar la ficha.');
+      }
     } finally {
       onSaving?.(false);
       setBusy(false);
@@ -269,7 +283,7 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
 
   function reset(): void {
     setForm({ ...EMPTY, ubigeo_dpto_codigo: department }); setBools({ es_lider_gc_intencion: false, es_pastor_sede: false, es_presbitero: false, tiene_responsabilidad: false });
-    setMatches(null); setLookupError(false); setStartNew(false); setError(null); setSaved(null); idem.current = null;
+    setMatches(null); setLookupError(false); setStartNew(false); setError(null); setDateErrors({}); setSaved(null); idem.current = null;
   }
 
   return (
@@ -280,7 +294,11 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
 
 
       <form onSubmit={e => void save(e)} className="capture-form" onInvalid={event => {
-        if ((event.target as HTMLInputElement).validity.valueMissing) setError('Completa los campos obligatorios marcados con *.');
+        const input = event.target as HTMLInputElement;
+        if (input.type === 'date') {
+          setDateErrors(current => ({ ...current, [input.name]: captureDateError(input) || 'Revisa la fecha ingresada.' }));
+        }
+        if (input.validity.valueMissing) setError('Completa los campos obligatorios marcados con *.');
       }}>
         <p>Los campos marcados con * son obligatorios.</p>
         {groups.map(group => (
@@ -293,7 +311,12 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
                 {indicator('es_presbitero', 'Es presbítero')}
               </div>}
               {group.fields.map(field => (
-                <div key={field.key}>
+                <Fragment key={field.key}><div className={
+                  field.key === 'numero_documento' ? 'capture-lookup' :
+                    ['direccion', 'correo', 'descripcion', 'otra_descripcion', 'conyuge_nombres_apellidos'].includes(field.key) ? 'capture-wide' :
+                    (field.type === 'date' || ['telefono', 'tipo_documento', 'sexo_codigo'].includes(field.key)) ? 'capture-compact' :
+                      field.key === 'observaciones' ? 'capture-full' : undefined
+                }>
                   {field.key === 'descripcion' && indicator('tiene_responsabilidad', 'Tiene responsabilidad')}
                   <label>
                     <span>{field.label}{requiredFields.has(field.key) && <span className="required-mark" aria-hidden="true" />}</span>
@@ -314,13 +337,23 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
                       </select>
                     ) : (
                       <input required={requiredFields.has(field.key)} type={field.type ?? 'text'} value={form[field.key]}
-                        onChange={e => change(field.key, e.target.value)} />
+                        name={field.key} min={field.type === 'date' ? minimumDate : undefined}
+                        max={field.type === 'date' ? yesterdayInLima() : undefined}
+                        aria-invalid={dateErrors[field.key] ? true : undefined}
+                        aria-describedby={dateErrors[field.key] ? `error-${field.key}` : undefined}
+                        onChange={e => {
+                          change(field.key, e.target.value);
+                          if (dateErrors[field.key]) setDateErrors(current => ({ ...current, [field.key]: '' }));
+                        }} />
                     )}
                   </label>
-                  {field.key === 'numero_documento' && dni && (
-                    <div className="stack" aria-live="polite">
-                      <button className="btn soft" type="button" disabled={lookupBusy || busy}
-                        onClick={() => void verifyDni()}>{lookupBusy ? 'Verificando DNI…' : 'Verificar DNI'}</button>
+                  {dateErrors[field.key] && <p className="field-error" id={`error-${field.key}`} role="alert">{dateErrors[field.key]}</p>}
+                  {field.key === 'numero_documento' && dni &&
+                    <button className="btn soft lookup-button" type="button" disabled={lookupBusy || busy}
+                      onClick={() => void verifyDni()}>{lookupBusy ? 'Verificando DNI…' : 'Verificar DNI'}</button>}
+                </div>
+                  {field.key === 'numero_documento' && dni && (lookupError || matches) && (
+                    <div className="stack lookup-result" aria-live="polite">
                       {lookupError && <p role="alert">No se pudo verificar el DNI. Vuelve a intentarlo.</p>}
                       {matches && matches.local.length === 0 && !matches.otra_sede && <p>DNI verificado. No se encontraron coincidencias.</p>}
                       {matches?.otra_sede && <p className="notice info">Este DNI también figura en otra sede.</p>}
@@ -340,7 +373,7 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
                       </>}
                     </div>
                   )}
-                </div>
+                </Fragment>
               ))}
               {group.title.startsWith('2.') && (
                 <>

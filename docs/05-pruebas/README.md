@@ -43,3 +43,5 @@ revisión del especialista. Consultar [tests/README](../../tests/README.md) para
 | **I01-O01** | `tests/api/i01.php` + `LoginEventoScopeTest` | PASS: 5 fallos en TRU no bloquean LIM-DIG-06 en LIM; cubo por cuenta+presbiterio |
 | **I01-O02** | `tests/api/i01.php` (dos POST concurrentes) + `SesionLocationTest` | PASS: 200 + 409, sin sobrescritura |
 | **I01-O03** | `tests/api/i01.php` + `PhpSessionTest` | PASS en flags y producción; cPanel/TLS real **BLOCKED (E-07)** |
+
+- [Responsive y fechas de fichas](responsive-fechas.md)

@@ -1,3 +1,4 @@
+import { dateRangeError } from '../lib/dates';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api/client';
 
@@ -60,7 +61,13 @@ export default function PersonaConsultation({ initialFichaId }: { initialFichaId
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = new URLSearchParams();
-    new FormData(event.currentTarget).forEach((value, key) => {
+    const data = new FormData(event.currentTarget);
+    const rangeError = dateRangeError(data);
+    if (rangeError) {
+      setError(rangeError);
+      return;
+    }
+    data.forEach((value, key) => {
       if (typeof value === 'string' && value.trim() !== '') query.set(key, value);
     });
     void load(1, query.toString());
@@ -109,7 +116,7 @@ export default function PersonaConsultation({ initialFichaId }: { initialFichaId
       <form onSubmit={search}>
         <fieldset disabled={busy}>
           <legend>Filtros opcionales</legend>
-          <div className="row wrap">
+          <div className="capture-grid filters-grid">
             <label className="field">Tipo de documento
               <select name="tipo_documento">
                 <option value="">Seleccione un tipo</option>

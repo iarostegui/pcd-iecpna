@@ -8,6 +8,7 @@ use Pcd\Http\HttpException;
 use Pcd\Repository\IdempotenciaRepository;
 use Pcd\Support\Json;
 use Pcd\Support\Validation;
+use Pcd\Support\CaptureDate;
 use PDO;
 use PDOException;
 use Throwable;
@@ -137,7 +138,7 @@ final class GrupoService
     {
         $ficha = [
             'numero_ficha' => Validation::optionalString($input, 'numero_ficha', 50),
-            'fecha_papel' => $this->date($input, 'fecha_papel'),
+            'fecha_papel' => CaptureDate::parse($input['fecha_papel'] ?? null, 'fecha_papel'),
             'responsable_papel' => Validation::optionalString($input, 'responsable_papel', 180),
             'observaciones' => Validation::optionalString($input, 'observaciones', 8000),
         ];
@@ -146,7 +147,7 @@ final class GrupoService
             'nombre' => Validation::optionalString($input, 'nombre', 220),
             'tipo_gc' => isset($input['tipo_gc']) ? Validation::requiredEnum($input, 'tipo_gc', ['VARONES', 'MUJERES', 'MATRIMONIOS', 'MIXTO']) : null,
             'estado_gc' => isset($input['estado_gc']) ? Validation::requiredEnum($input, 'estado_gc', ['ACTIVO', 'EN_BAJA', 'DADO_BAJA']) : null,
-            'fecha_inicio' => $this->date($input, 'fecha_inicio'),
+            'fecha_inicio' => CaptureDate::parse($input['fecha_inicio'] ?? null, 'fecha_inicio'),
             'capacidad' => $this->count($input, 'capacidad'),
             'cantidad_integrantes_aprox' => $this->count($input, 'cantidad_integrantes_aprox'),
             'direccion_lugar' => Validation::optionalString($input, 'direccion_lugar', 500),
@@ -161,16 +162,6 @@ final class GrupoService
         }
 
         return [$ficha, $grupo];
-    }
-
-    private function date(array $input, string $field): ?string
-    {
-        $value = Validation::optionalString($input, $field, 10);
-        if ($value !== null && (!preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $value, $parts)
-            || (int) $parts[1] < 1000 || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]))) {
-            throw Validation::invalid($field, 'Fecha inválida.');
-        }
-        return $value;
     }
 
     private function count(array $input, string $field): ?int
