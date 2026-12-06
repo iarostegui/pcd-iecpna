@@ -130,7 +130,7 @@ export default function GroupCapture({ onSaved, onSaving, edit }: { edit?: Edita
   }
 
   return (
-    <section className="card stack">
+    <section className="card stack capture-card">
       <h2>{edit ? `Editar ficha #${edit.ficha_id} · Líder GC` : 'Ficha de Líder de Grupo Crecer'}</h2>
       {error && <p className="notice warn" role="alert">{error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}

@@ -307,7 +307,7 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
   }
 
   return (
-    <section className="card" aria-labelledby="i02-capture-title">
+    <section className="card capture-card" aria-labelledby="i02-capture-title">
       <h2 id="i02-capture-title">{edit ? `Editar ficha #${edit.ficha_id} · Persona` : 'I02 · Captura de Persona y ficha'}</h2>
       <p className="muted">Ingresa los datos de la persona.</p>
 

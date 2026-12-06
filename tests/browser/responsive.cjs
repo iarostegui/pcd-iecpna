@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 
 const origin = process.env.PCD_BROWSER_URL || 'http://127.0.0.1:8082';
 const evidence = process.env.PCD_EVIDENCE || '/tmp/pcd-evidence';
-const sizes = [[320,568],[360,800],[390,844],[412,915],[768,1024],[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080],[844,390],[1093,614]];
+const sizes = [[320,568],[360,800],[390,844],[412,915],[768,1024],[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080],[2560,1440],[844,390],[1093,614]];
 const person = { ficha_id: 41, persona_id: 6, nombres: 'PERSONA DE PRUEBA', apellido_paterno: 'ALFA',
   apellido_materno: 'BETA', numero_documento: '10987654', tipo_documento: 'DNI', digitador: 'UAT',
   created_at: '2026-12-06T12:00:00Z', tipo_ficha: 'PERSONA', puede_editar: false };
@@ -84,13 +84,13 @@ async function main() {
         rows.push(`${tag},${name},${metrics.width},${metrics.dpr},${metrics.scrollWidth - metrics.width},OK`);
       }
 
-      async function checkRow(locators, horizontal) {
+      async function checkRow(locators, columns) {
         const boxes = await Promise.all(locators.map(locator => locator.boundingBox()));
         assert.ok(boxes.every(box => box && box.width >= 100 && box.height >= 40), `${tag}: controles legibles`);
         for (let i = 1; i < boxes.length; i++) {
           const previous = boxes[i - 1];
           const next = boxes[i];
-          if (horizontal) {
+          if (i % columns !== 0) {
             assert.ok(Math.abs(next.y - previous.y) <= 2 && next.x >= previous.x + previous.width,
               `${tag}: controles alineados de izquierda a derecha`);
           } else {
@@ -114,12 +114,14 @@ async function main() {
       await page.locator('[name=numero_documento]').fill(person.numero_documento);
       await page.getByRole('button', { name: 'Verificar DNI' }).click();
       await page.getByText('Hay fichas con este DNI en tu sede.').waitFor();
+      const columns = width >= 1120 ? 3 : width >= 640 ? 2 : 1;
       const [documentBox] = await checkRow([
         page.locator('fieldset select').first(), page.locator('[name=numero_documento]'),
         page.getByRole('button', { name: 'Verificar DNI' }),
-      ], width >= 768);
+      ], columns);
       const names = ['nombres', 'apellido_paterno', 'apellido_materno'].map(field => page.locator(`[name=${field}]`));
-      const [firstNameBox] = await checkRow(names, width >= 768);
+      const [firstNameBox] = await checkRow(names, columns);
+      if (columns === 3) assert.ok(firstNameBox.width <= 272, `${tag}: ancho acotado de nombres`);
       const resultBox = await page.getByText('Hay fichas con este DNI en tu sede.').locator('..').boundingBox();
       assert.ok(resultBox.y >= documentBox.y + documentBox.height && firstNameBox.y >= resultBox.y + resultBox.height,
         `${tag}: resultado independiente entre documento y nombres`);
@@ -170,12 +172,17 @@ async function main() {
       await page.getByRole('button', { name: 'Verificar grupo y líder' }).click();
       await page.getByText('GC DE PRUEBA · PERSONA DE PRUEBA').waitFor();
       const fields = keys => keys.map(field => page.locator(`[name=${field}]`));
-      const statusBoxes = await checkRow(fields(['grupo_ya_existe', 'estado_gc', 'tipo_gc']), width >= 768);
+      const statusBoxes = await checkRow(fields(['grupo_ya_existe', 'estado_gc', 'tipo_gc']), columns);
       const nameBox = await page.locator('[name=nombre]').boundingBox();
       assert.ok(nameBox.y >= statusBoxes[2].y + statusBoxes[2].height);
-      if (width >= 768) assert.ok(nameBox.width > statusBoxes[2].width * 1.5);
-      await checkRow(fields(['direccion_lugar', 'referencia']), width >= 768);
-      await checkRow(fields(['capacidad', 'cantidad_integrantes_aprox', 'es_matrimonios']), width >= 768);
+      if (columns > 1) assert.ok(nameBox.width > statusBoxes[2].width * 1.5);
+      if (columns === 3) {
+        assert.ok(nameBox.width <= 544, `${tag}: ancho acotado del nombre de grupo`);
+        assert.ok((await page.locator('.capture-card:visible').boundingBox()).width <= 1088,
+          `${tag}: ancho acotado de la ficha`);
+      }
+      await checkRow(fields(['direccion_lugar', 'referencia']), columns);
+      await checkRow(fields(['capacidad', 'cantidad_integrantes_aprox', 'es_matrimonios']), columns);
       const groupDate = page.locator('[name=fecha_inicio]');
       await groupDate.fill('2026-12-06');
       await page.getByRole('button', { name: 'Guardar ficha de líder' }).click();

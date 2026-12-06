@@ -693,8 +693,9 @@ form fieldset { min-inline-size: 0; }
   .adaptive-table time { white-space: normal; }
 }
 
-/* Each row keeps its own reading order and adapts to the form's available width. */
-.capture-rows { display: grid; gap: 1rem; container-type: inline-size; }
+/* Keep a readable form measure on large screens and size tracks by field content. */
+.capture-card { max-inline-size: 68rem; margin-inline: auto; }
+.capture-rows { display: grid; gap: 1rem; }
 .capture-cluster { display: grid; gap: .65rem; min-width: 0; }
 .capture-row {
   display: grid;
@@ -719,19 +720,24 @@ form fieldset { min-inline-size: 0; }
 .group-notes { max-inline-size: 56rem; }
 .group-notes textarea { font: inherit; min-height: 5rem; resize: vertical; }
 
-@container (min-width: 29rem) {
-  .capture-row--document { grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr); }
-  .capture-row--contact { grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); }
-  .capture-row--condition { grid-template-columns: minmax(0, 1fr) minmax(0, 13rem); }
-  .capture-row--dated-description { grid-template-columns: minmax(0, 1fr) minmax(0, 13rem); }
-  .capture-row--location { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-  .capture-row--group-name { grid-template-columns: minmax(0, 1fr) auto; }
-}
-@container (min-width: 39rem) {
-  .capture-row--document:has(.lookup-button) {
-    grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr) auto;
+@media (min-width: 40rem) {
+  .capture-row--three, .capture-row--demographics, .capture-row--metrics {
+    grid-template-columns: repeat(2, minmax(0, 18rem));
   }
-  .capture-row--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .capture-row--demographics { grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) minmax(0, 1.35fr); }
-  .capture-row--metrics { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.15fr); }
+  .capture-row--document { grid-template-columns: minmax(0, 11rem) minmax(0, 22rem); }
+  .capture-row--contact { grid-template-columns: minmax(0, 12rem) minmax(0, 23rem); }
+  .capture-row--condition { grid-template-columns: minmax(0, 16rem) minmax(0, 13rem); }
+  .capture-row--dated-description { grid-template-columns: minmax(0, 30rem) minmax(0, 13rem); }
+  .capture-row--location { grid-template-columns: minmax(0, 26rem) minmax(0, 20rem); }
+  .capture-row--group-name { grid-template-columns: minmax(0, 34rem) auto; }
+  .capture-row--long, .group-notes { max-inline-size: 42rem; }
+}
+
+@media (min-width: 70rem) {
+  .capture-row--document:has(.lookup-button) {
+    grid-template-columns: minmax(0, 11rem) minmax(0, 22rem) auto;
+  }
+  .capture-row--three { grid-template-columns: repeat(3, minmax(0, 17rem)); }
+  .capture-row--demographics { grid-template-columns: minmax(0, 13rem) minmax(0, 13rem) minmax(0, 17rem); }
+  .capture-row--metrics { grid-template-columns: minmax(0, 12rem) minmax(0, 17rem) minmax(0, 16rem); }
 }
