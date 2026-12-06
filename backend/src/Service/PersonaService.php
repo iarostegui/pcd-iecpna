@@ -180,8 +180,10 @@ final class PersonaService
         $this->pdo->beginTransaction();
         try {
             $query = $this->pdo->prepare(
-                "SELECT created_by, sede_id, version, observaciones, datos_fuente_json
-                   FROM ficha WHERE id = ? AND tipo_ficha = 'PERSONA' FOR UPDATE"
+                "SELECT f.created_by, f.sede_id, f.version, f.observaciones, f.datos_fuente_json,
+                        f.persona_capturada_json, p.fecha_nacimiento
+                   FROM ficha f JOIN persona p ON p.id = f.persona_id
+                   WHERE f.id = ? AND f.tipo_ficha = 'PERSONA' FOR UPDATE"
             );
             $query->execute([$id]);
             $row = $query->fetch(PDO::FETCH_ASSOC);
@@ -200,7 +202,9 @@ final class PersonaService
                 throw Validation::invalid('datos_fuente', 'Indique la fuente y solo los campos editables de la ficha.');
             }
 
-            $source = PersonaInputValidator::normalizeSource($payload['datos_fuente']);
+            $snapshot = Json::decodeObject($row['persona_capturada_json']) ?? [];
+            $person = array_replace($row, $snapshot);
+            $source = PersonaInputValidator::normalizeSource($payload['datos_fuente'], $person['fecha_nacimiento']);
             $observations = array_key_exists('observaciones', $payload)
                 ? Validation::optionalString($payload, 'observaciones', PersonaInputValidator::FICHA['observaciones'])
                 : $row['observaciones'];

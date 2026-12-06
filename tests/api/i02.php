@@ -312,6 +312,20 @@ try {
     )) === [403], 'REPORTES conserva acceso solo a funciones de informes');
 
     $fichaPath = '/fichas/' . $second['body']['ficha_id'];
+    $groupDate = $lim->send('POST', '/personas/' . $first['body']['persona_id'] . '/grupos', [
+        'tipo_documento' => 'DNI', 'numero_documento' => $dni,
+        'fecha_inicio' => $todayLima->format('Y-m-d'),
+    ], pcdKey());
+    checkI02('FECHA-GC-HTTP', $groupDate['code'] === 422
+        && ($groupDate['body']['error']['details']['campo'] ?? null) === 'fecha_inicio',
+        'API rechaza hoy al vincular un líder de la misma sede');
+    $sourceDate = $tru->send('PATCH', $fichaPath, ['version' => 1, 'datos_fuente' => [
+        'schema_version' => '1.0', 'responsabilidades' => ['fecha_desde' => '2000-01-01'],
+    ]]);
+    checkI02('FECHA-PER-PATCH', $sourceDate['code'] === 422
+        && ($sourceDate['body']['error']['details']['campo'] ?? null) === 'responsabilidades.fecha_desde',
+        'API impide que una responsabilidad preceda al nacimiento de la ficha');
+
     $changes = ['version' => 1, 'datos_fuente' => ['schema_version' => '1.0',
         'responsabilidades' => ['es_pastor_sede' => false]], 'observaciones' => 'CORRECCIÓN SINTÉTICA'];
     $denied = $lim->send('PATCH', $fichaPath, $changes);

@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 
 const origin = process.env.PCD_BROWSER_URL || 'http://127.0.0.1:8082';
 const evidence = process.env.PCD_EVIDENCE || '/tmp/pcd-evidence';
-const sizes = [[320,568],[360,800],[390,844],[412,915],[768,1024],[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080],[844,390]];
+const sizes = [[320,568],[360,800],[390,844],[412,915],[768,1024],[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080],[844,390],[1093,614]];
 const person = { ficha_id: 41, persona_id: 6, nombres: 'PERSONA DE PRUEBA', apellido_paterno: 'ALFA',
   apellido_materno: 'BETA', numero_documento: '10987654', tipo_documento: 'DNI', digitador: 'UAT',
   created_at: '2026-12-06T12:00:00Z', tipo_ficha: 'PERSONA', puede_editar: false };
@@ -23,7 +23,7 @@ async function main() {
   try {
     for (const [width, height] of sizes) {
       const context = await browser.newContext({ viewport: { width, height }, locale: 'es-PE',
-        timezoneId: 'America/Lima', deviceScaleFactor: width === 1366 ? 1.25 : 1 });
+        timezoneId: 'America/Lima', deviceScaleFactor: [1366, 1093].includes(width) ? 1.25 : 1 });
       const page = await context.newPage();
       page.setDefaultTimeout(4500);
       await page.clock.setFixedTime(new Date('2026-12-06T12:00:00Z'));
@@ -114,6 +114,19 @@ async function main() {
         assert.equal(await page.locator('[name=nombres]').inputValue(), person.nombres);
       }
       await capture('persona-fecha-invalida');
+      if (width === 1093) {
+        await birth.fill('');
+        await birth.focus();
+        await birth.press('ArrowLeft');
+        await birth.press('ArrowLeft');
+        await birth.press('0');
+        await birth.press('2');
+        assert.equal(await birth.evaluate(input => input.validity.badInput), true);
+        await save.click();
+        await page.locator('#error-fecha_nacimiento').waitFor();
+        assert.equal(personSaves, 0);
+        await capture('fecha-teclado-incompleta');
+      }
       await birth.fill('2024-02-29');
       await save.click();
       await page.getByText('Ficha #42 registrada.', { exact: false }).waitFor();

@@ -17,6 +17,7 @@ compose=(docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file .env.l
 if [[ -z $("${compose[@]}" ps -aq db) ]]; then
     exec bash scripts/local/arrancar.sh
 fi
+"${compose[@]}" up -d --wait --no-recreate db
 "${compose[@]}" build app
 "${compose[@]}" up -d --wait --no-deps app
 curl -fsS http://127.0.0.1:8082/api/v1/ready
