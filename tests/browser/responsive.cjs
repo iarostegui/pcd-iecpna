@@ -121,7 +121,7 @@ async function main() {
       await page.locator('[name=numero_documento]').fill(person.numero_documento);
       await page.getByRole('button', { name: 'Verificar DNI' }).click();
       await page.getByText('Hay fichas con este DNI en tu sede.').waitFor();
-      const columns = width >= 1120 ? 3 : width >= 640 ? 2 : 1;
+      const columns = width >= 1080 ? 3 : width >= 960 || (width >= 640 && height >= 480) ? 2 : 1;
       const [documentBox] = await checkRow([
         page.locator('fieldset select').first(), page.locator('[name=numero_documento]'),
         page.getByRole('button', { name: 'Verificar DNI' }),

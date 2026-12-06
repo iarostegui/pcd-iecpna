@@ -20,7 +20,7 @@ Las seis fechas de captura usan el rango inclusivo 01/01/1900 a ayer en Lima y a
 
 ## Riesgos y correcciones verificadas
 
-- Grilla de captura rígida y contenedor angosto en escritorio. Una grilla compartida pasa de una columna a dos desde 640 px y a tres desde 1120 px. Las filas con campos relacionados distribuyen su ancho según el contenido. Los resultados de verificación ocupan su propia fila.
+- Grilla de captura rígida y contenedor angosto en escritorio. La grilla compartida usa una columna en móvil, incluso en la vista horizontal de 844 × 390. Pasa a dos columnas desde 640 × 480 o desde 960 px de ancho y a tres desde 1080 px de ancho, incluidos los 1093 px CSS de una laptop de 1366 px al 125 %. Las filas con campos relacionados distribuyen su ancho según el contenido. Los resultados de verificación ocupan su propia fila.
 - Persona y Grupo Crecer verificaban fechas con rutinas distintas. Se unificó la validación de calendario y corte en Lima en `CaptureDate`.
 - Los filtros podían enviar rangos invertidos. El frontend ahora los revisa antes de consultar. El backend conserva su validación.
 - Los textos aprobados y los flujos de registro se comprobaron con datos sintéticos. La auditoría histórica necesita una copia autorizada de la base para producir hallazgos.

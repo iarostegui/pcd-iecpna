@@ -649,7 +649,7 @@ form fieldset { min-inline-size: 0; }
 .report-scroll, .fichas-grid-scroll { max-inline-size: 100%; overflow-x: auto; }
 .report-scroll table { inline-size: 100%; }
 
-@media (min-width: 40rem) {
+@media (min-width: 40rem) and (min-height: 30rem), (min-width: 60rem) {
   .capture-grid, .capture-row { --tracks: repeat(2, minmax(0, 1fr)); }
   .capture-row--document { --tracks: minmax(0, 2fr) minmax(0, 3fr); }
   .capture-row--contact { --tracks: minmax(0, 1fr) minmax(0, 2fr); }
@@ -662,7 +662,7 @@ form fieldset { min-inline-size: 0; }
   .capture-row--date input { max-inline-size: 15rem; }
 }
 
-@media (min-width: 70rem) {
+@media (min-width: 67.5rem) {
   .capture-grid, .capture-row--three { --tracks: repeat(3, minmax(0, 1fr)); }
   .capture-row--document { --tracks: minmax(0, 1fr) minmax(0, 2fr); }
   .capture-row--document:has(.lookup-button) {
