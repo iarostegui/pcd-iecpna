@@ -39,9 +39,6 @@ export default function LoginScreen({ presbiterios, submitting, error, notice, o
           <li>Cada acción queda asociada al digitador que la realizó.</li>
           <li>Ubicación opcional, una sola vez por sesión y no probatoria.</li>
         </ul>
-        <p className="login-warning">
-          Entorno de desarrollo con datos sintéticos. No ingrese información personal real.
-        </p>
       </section>
 
       <section className="login-panel" aria-labelledby="login-title">

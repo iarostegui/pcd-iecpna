@@ -202,16 +202,6 @@ select {
   line-height: 1.5;
 }
 
-.login-warning {
-  margin-top: 1rem;
-  max-width: 34rem;
-  padding: 0.85rem 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 10px;
-  font-size: 0.85rem;
-  line-height: 1.5;
-  color: #f5e6c8;
-}
 
 .login-panel {
   width: min(100%, 470px);
