@@ -134,7 +134,7 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
   });
   const [matches, setMatches] = useState<DniMatches | null>(null);
   const [lookupError, setLookupError] = useState(false);
-  const [startNew, setStartNew] = useState(false);
+  const [dniChoice, setDniChoice] = useState<number | 'new' | null>(null);
   const [lookupBusy, setLookupBusy] = useState(false);
   const lookupSequence = useRef(0);
   const unchangedDocument = edit && edit.persona.tipo_documento === form.tipo_documento
@@ -149,7 +149,7 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
     setLookupBusy(true);
     setLookupError(false);
     setMatches(null);
-    setStartNew(false);
+    setDniChoice(null);
     try {
       const result = await api.post<DniMatches>('/personas/coincidencias-dni', { numero_documento: dni });
       if (lookupSequence.current === sequence) {
@@ -209,7 +209,7 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
       setLookupBusy(false);
       setMatches(null);
       setLookupError(false);
-      setStartNew(false);
+      setDniChoice(null);
     }
     setForm(current => ({
       ...current, [field]: uppercaseFields.has(field) ? value.toLocaleUpperCase('es-PE') : value,
@@ -229,6 +229,12 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
         {label}
       </label>
     );
+  }
+
+  function chooseDni(choice: number | 'new'): void {
+    if (choice !== dniChoice) idem.current = null;
+    setDniChoice(choice);
+    setError(null);
   }
 
   function buildPayload(): Record<string, unknown> {
@@ -273,7 +279,7 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
     if (form.tipo_documento === 'DNI') {
       if (!dni) { setError('El DNI debe tener ocho dígitos.'); return; }
       if (!matches) { setError('Completa la verificación del DNI antes de guardar.'); return; }
-      if (matches.local.length > 0 && !unchangedDocument && !startNew) { setError('Selecciona qué hacer con la coincidencia de DNI.'); return; }
+      if (matches.local.length > 0 && !unchangedDocument && dniChoice === null) { setError('Selecciona qué hacer con la coincidencia de DNI.'); return; }
     }
     if (onSaved && !window.confirm('¿Confirmas que deseas guardar esta ficha?')) return;
     onSaving?.(true);
@@ -286,7 +292,9 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
         return;
       }
       idem.current ??= key();
-      const response = await api.post<SaveResult>('/personas/registro', buildPayload(), { 'Idempotency-Key': idem.current });
+      const payload = buildPayload();
+      if (typeof dniChoice === 'number') payload.ficha_vinculo_id = dniChoice;
+      const response = await api.post<SaveResult>('/personas/registro', payload, { 'Idempotency-Key': idem.current });
       idem.current = null;
       if (onSaved) {
         onSaved(saveConfirmation(response));
@@ -309,7 +317,7 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
 
   function reset(): void {
     setForm({ ...EMPTY, ubigeo_dpto_codigo: department }); setBools({ es_lider_gc_intencion: false, es_pastor_sede: false, es_presbitero: false, tiene_responsabilidad: false });
-    setMatches(null); setLookupError(false); setStartNew(false); setError(null); setDateErrors({}); setSaved(null); idem.current = null;
+    setMatches(null); setLookupError(false); setDniChoice(null); setError(null); setDateErrors({}); setSaved(null); idem.current = null;
   }
 
   return (
@@ -390,12 +398,17 @@ export default function PersonaCapture({ auth, onSaved, onSaving, onOpenFicha, e
                           <br />{match.created_at} · {match.digitador}
                           {onOpenFicha && <button className="btn soft" type="button"
                             onClick={() => onOpenFicha(match.ficha_id)}>Abrir ficha #{match.ficha_id}</button>}
+                          {!edit && <button className="btn soft" type="button" aria-pressed={dniChoice === match.ficha_id}
+                            onClick={() => chooseDni(match.ficha_id)}>
+                            Vincular a Persona existente de ficha #{match.ficha_id}
+                          </button>}
                         </li>)}</ul>
-                        {!unchangedDocument && <button className="btn soft" type="button" aria-pressed={startNew}
-                          onClick={() => { setStartNew(true); setError(null); }}>
+                        {!unchangedDocument && <button className="btn soft" type="button" aria-pressed={dniChoice === 'new'}
+                          onClick={() => chooseDni('new')}>
                           {edit ? 'Continuar con la corrección' : 'Registrar nueva ficha'}
                         </button>}
-                        {startNew && <p>El sistema asignará un sufijo al DNI al guardar.</p>}
+                        {dniChoice === 'new' && <p>El sistema asignará un sufijo al DNI al guardar.</p>}
+                        {typeof dniChoice === 'number' && <p>La nueva ficha quedará vinculada a la Persona de la ficha #{dniChoice}.</p>}
                       </>}
                     </div>
                   )}

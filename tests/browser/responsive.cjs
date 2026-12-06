@@ -56,9 +56,16 @@ async function main() {
           case '/fichas/operativas/busqueda': return json({ items: [person], total: 2, pagina: Number(url.searchParams.get('pagina') || 1), tamano: 1 });
           case '/fichas/operativas/41': return json({ ...person, persona: person, datos: {}, version: 1 });
           case '/personas/registro':
-            assert.equal(request.postDataJSON().fecha_nacimiento, '2024-02-29');
+            const data = request.postDataJSON();
             personSaves++;
-            return json({ ficha_id: 42, persona_id: 6, persona_reutilizada: false, advertencias: [] });
+            if (personSaves === 1) {
+              assert.equal(data.fecha_nacimiento, '2024-02-29');
+              assert.equal(data.ficha_vinculo_id, undefined);
+            } else {
+              assert.equal(data.ficha_vinculo_id, person.ficha_id);
+            }
+            return json({ ficha_id: personSaves === 1 ? 42 : 44, persona_id: 6,
+              persona_reutilizada: personSaves === 2, advertencias: [] });
           case '/grupos/lider-busqueda': return json({ ...person, id: 6 });
           case '/grupos/coincidencias': return json([{ grupo_id: 9, nombre: 'GC DE PRUEBA', lider_nombre: 'PERSONA DE PRUEBA' }]);
           case '/personas/6/grupos':
@@ -169,6 +176,20 @@ async function main() {
       await save.click();
       await page.getByText('Ficha #42 registrada.', { exact: false }).waitFor();
       assert.equal(personSaves, 1);
+      await page.getByRole('button', { name: 'Registrar persona' }).click();
+      await page.locator('fieldset select').first().selectOption('DNI');
+      await page.locator('[name=numero_documento]').fill(person.numero_documento);
+      await page.getByRole('button', { name: 'Verificar DNI' }).click();
+      await page.getByRole('button', { name: 'Vincular a Persona existente de ficha #41' }).click();
+      await page.getByText('La nueva ficha quedará vinculada a la Persona de la ficha #41.').waitFor();
+      await capture('persona-vinculo');
+      for (const [field, value] of Object.entries({ nombres: person.nombres, apellido_paterno: person.apellido_paterno,
+        apellido_materno: person.apellido_materno, telefono: '5550100' })) {
+        await page.locator(`[name=${field}]`).fill(value);
+      }
+      await save.click();
+      await page.getByText('Ficha #44 registrada.', { exact: false }).waitFor();
+      assert.equal(personSaves, 2);
       await page.getByRole('button', { name: 'Registrar líder de grupo' }).click();
       await page.getByLabel('Número de documento del líder').fill(person.numero_documento);
       await page.getByRole('button', { name: 'Buscar Persona' }).click();

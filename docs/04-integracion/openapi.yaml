@@ -581,7 +581,7 @@ paths:
   /personas/registro:
     post:
       tags: [personas]
-      summary: Registrar una ficha y una Persona independiente cuando se captura un DNI coincidente
+      summary: Registrar una ficha independiente o vincularla a una Persona de la sede con DNI coincidente
       security: [{ cookieAuth: [], csrf: [] }]
       parameters:
         - $ref: '#/components/parameters/Idempotency'
@@ -589,10 +589,18 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PersonaInput' }
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/PersonaInput'
+                - type: object
+                  properties:
+                    ficha_vinculo_id:
+                      type: integer
+                      minimum: 1
+                      description: Ficha Persona activa de la sede de sesión con el DNI base verificado.
       responses:
         '201':
-          description: Alta confirmada. Si hay coincidencia, el servidor añade un sufijo correlativo al DNI persistido.
+          description: Alta confirmada. Con ficha_vinculo_id reutiliza la Persona. El alta independiente añade un sufijo correlativo si hay coincidencia.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PersonaGuardada' }

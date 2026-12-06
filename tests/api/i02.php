@@ -209,6 +209,32 @@ try {
         && ($attached['body']['ficha_id'] ?? null) !== $first['body']['ficha_id'],
         'anexo autorizado de nueva ficha a Persona existente');
 
+    $linkPayload = h24(['numero_documento' => $dni, 'nombres' => 'NOMBRE CAPTURADO EN NUEVA FICHA',
+        'ficha_vinculo_id' => $first['body']['ficha_id']]);
+    $linkKey = pcdKey();
+    $link = $lim->send('POST', '/personas/registro', $linkPayload, $linkKey);
+    if (isset($link['body']['ficha_id'])) $clean['fichas'][] = (int) $link['body']['ficha_id'];
+    $linkReplay = $lim->send('POST', '/personas/registro', $linkPayload, $linkKey);
+    $linkRow = $pdo->prepare("SELECT f.sesion_origen_id, p.nombres AS consolidado,
+        JSON_UNQUOTE(JSON_EXTRACT(f.persona_capturada_json, '$.nombres')) AS capturado
+        FROM ficha f JOIN persona p ON p.id = f.persona_id WHERE f.id = ?");
+    $linkRow->execute([$link['body']['ficha_id'] ?? 0]);
+    $linkedData = $linkRow->fetch(\PDO::FETCH_ASSOC);
+    checkI02('I02-A02', $link['code'] === 201
+        && ($link['body']['persona_id'] ?? null) === $first['body']['persona_id']
+        && ($link['body']['persona_reutilizada'] ?? false) === true
+        && ($link['body']['ficha_id'] ?? null) !== $first['body']['ficha_id']
+        && ($linkReplay['body']['ficha_id'] ?? null) === ($link['body']['ficha_id'] ?? null)
+        && ($linkedData['sesion_origen_id'] ?? null) !== null
+        && ($linkedData['consolidado'] ?? null) === 'PERSONA PRUEBA CI'
+        && ($linkedData['capturado'] ?? null) === 'NOMBRE CAPTURADO EN NUEVA FICHA',
+        'vincula una nueva ficha desde coincidencia local, preserva consolidado, captura y sesión');
+    $foreignLink = $tru->send('POST', '/personas/registro', $linkPayload, pcdKey());
+    $wrongDni = $lim->send('POST', '/personas/registro',
+        array_replace($linkPayload, ['numero_documento' => $dni === '00000001' ? '00000002' : '00000001']), pcdKey());
+    checkI02('I02-A03', $foreignLink['code'] === 409 && $wrongDni['code'] === 409,
+        'rechaza ficha de otra sede o DNI discordante');
+
     $date = $lim->send('POST', '/personas', ['fecha_nacimiento' => '2026-02-30'], pcdKey());
     checkI02('I02-HTTP-09', $date['code'] === 422, 'fecha imposible rechazada');
     $todayLima = new DateTimeImmutable('today', new DateTimeZone('America/Lima'));

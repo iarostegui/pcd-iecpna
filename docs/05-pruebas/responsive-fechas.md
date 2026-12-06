@@ -25,6 +25,10 @@ Las seis fechas de captura usan el rango inclusivo 01/01/1900 a ayer en Lima y a
 - Los filtros podían enviar rangos invertidos. El frontend ahora los revisa antes de consultar. El backend conserva su validación.
 - Los textos aprobados y los flujos de registro se comprobaron con datos sintéticos. La auditoría histórica necesita una copia autorizada de la base para producir hallazgos.
 
+## Regresión de DNI coincidente
+
+El flujo de alta permite elegir entre registrar una ficha independiente con sufijo o vincular la nueva ficha a la Persona de una coincidencia activa de la sede de sesión. El vínculo registra el snapshot y la sesión de origen y conserva el consolidado. Se verifica en `tests/browser/responsive.cjs` con API simulada y en `tests/api/i02.php` con MySQL para comprobar persistencia, idempotencia y rechazo por sede o DNI.
+
 ## Actualización local y reversión
 
 En `~/pcd-responsive`, con Docker de WSL disponible y el checkout limpio:

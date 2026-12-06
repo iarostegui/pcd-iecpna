@@ -42,10 +42,14 @@ final class PersonaService
             throw new HttpException(400, 'idempotency_key_required', 'Se requiere Idempotency-Key válida.');
         }
         $key = trim($idempotencyKey);
-        $data = PersonaInputValidator::normalize($payload);
+        $sourceFichaId = $independentDni && array_key_exists('ficha_vinculo_id', $payload)
+            ? Validation::requiredInt($payload, 'ficha_vinculo_id') : null;
+        $capture = $sourceFichaId === null ? $payload : array_diff_key($payload, ['ficha_vinculo_id' => true]);
+        $data = PersonaInputValidator::normalize($capture);
         $hash = Json::hashPayload(['operation' => $attachPersonaId === null ? 'create' : 'attach:' . $attachPersonaId, 'data' => $data]);
         if ($independentDni) {
-            $hash = Json::hashPayload(['operation' => 'registro', 'data' => $data]);
+            $operation = $sourceFichaId === null ? 'registro' : 'registro:vinculo:' . $sourceFichaId;
+            $hash = Json::hashPayload(['operation' => $operation, 'data' => $data]);
         }
         $this->assertSede($context);
         $this->assertUbigeos($data['persona']);
@@ -62,6 +66,11 @@ final class PersonaService
             $reused = false;
             if ($attachPersonaId !== null) {
                 $personaId = $this->resolveAttach($attachPersonaId, $data);
+                $reused = true;
+            } elseif ($sourceFichaId !== null) {
+                $match = $this->resolveLocalDniLink($context, $sourceFichaId, $data);
+                $personaId = (int) $match['id'];
+                $data['persona']['numero_documento'] = $match['numero_documento'];
                 $reused = true;
             } elseif ($independentDni && ($data['persona']['tipo_documento'] ?? null) === 'DNI') {
                 $document = $this->allocateDni($data['numero_norm']);
@@ -340,12 +349,12 @@ final class PersonaService
                 f.created_at, u.codigo AS digitador
             FROM persona p JOIN ficha f ON f.persona_id = p.id
                 JOIN usuario u ON u.id = f.created_by
-            WHERE $match AND f.sede_id = ? AND f.tipo_ficha = 'PERSONA'
+            WHERE $match AND f.sede_id = ? AND f.tipo_ficha = 'PERSONA' AND f.anulada_at IS NULL
             ORDER BY f.id DESC");
         $local->execute($params);
         $outside = $this->pdo->prepare("SELECT EXISTS(SELECT 1 FROM persona p
             JOIN ficha f ON f.persona_id = p.id
-            WHERE $match AND f.sede_id <> ? AND f.tipo_ficha = 'PERSONA')");
+            WHERE $match AND f.sede_id <> ? AND f.tipo_ficha = 'PERSONA' AND f.anulada_at IS NULL)");
         $outside->execute($params);
         return ['local' => $local->fetchAll(PDO::FETCH_ASSOC), 'otra_sede' => (bool) $outside->fetchColumn()];
     }
@@ -391,6 +400,25 @@ final class PersonaService
             $highest = max($highest, (int) substr($identity, strlen($key) + 1));
         }
         return $base . '.' . ($highest + 1);
+    }
+
+    private function resolveLocalDniLink(SessionContext $context, int $fichaId, array $data): array
+    {
+        if (($data['persona']['tipo_documento'] ?? null) !== 'DNI') {
+            throw Validation::invalid('ficha_vinculo_id', 'La vinculación requiere un DNI verificado.');
+        }
+        $stmt = $this->pdo->prepare("SELECT p.id, p.numero_documento FROM ficha f
+            JOIN persona p ON p.id = f.persona_id
+            WHERE f.id = ? AND f.sede_id = ? AND f.presbiterio_id = ?
+                AND f.tipo_ficha = 'PERSONA' AND f.anulada_at IS NULL AND p.tipo_documento = 'DNI'
+                AND (p.numero_documento_norm = ? OR p.numero_documento_norm LIKE ?) FOR UPDATE");
+        $base = $data['numero_norm'];
+        $stmt->execute([$fichaId, $context->sedeId, $context->presbiterioId, $base, $base . '.%']);
+        $match = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($match === false) {
+            throw new HttpException(409, 'identity_conflict', 'La ficha seleccionada ya no coincide. Vuelve a verificar el DNI.');
+        }
+        return $match;
     }
 
     private function resolveAttach(int $id, array $data): int
