@@ -668,7 +668,6 @@ form fieldset { min-inline-size: 0; }
   .capture-row--document:has(.lookup-button) {
     --tracks: minmax(0, 1fr) minmax(0, 2fr) auto;
   }
-  .capture-row--demographics { --tracks: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); }
   .capture-row--metrics { --tracks: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1.15fr); }
 
 }

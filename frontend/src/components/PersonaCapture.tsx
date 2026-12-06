@@ -54,7 +54,7 @@ const groups: { id: string; title: string; rows: CaptureRow[] }[] = [
       { key: 'apellido_paterno', label: 'Apellido paterno' },
       { key: 'apellido_materno', label: 'Apellido materno' },
     ] },
-    { layout: 'demographics', fields: [
+    { layout: 'three', fields: [
       { key: 'fecha_nacimiento', label: 'Fecha de nacimiento', type: 'date' },
       { key: 'sexo_codigo', label: 'Sexo (código de ficha)' },
       { key: 'estado_civil_codigo', label: 'Estado civil (código de ficha)' },
