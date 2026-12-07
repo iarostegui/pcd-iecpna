@@ -119,7 +119,7 @@ check($groups->create($digitador, $personId, $gc, $key . '-gc') == $saved, 'I03 
 $summary = (new ResumenAvanceService($pdo))->summary();
 $sites = array_column($summary['filas'], null, 'sede_id');
 check(($sites[$fixed]['personas'] ?? null) === 2 && ($sites[$fixed]['lideres'] ?? null) === 1
-    && ($sites[$fixed]['dias'][$summary['hoy']] ?? null) === [2, 1]
+    && ($sites[$fixed]['dias']->{$summary['hoy']} ?? null) === [2, 1]
     && ($sites[$fixed]['digitadores_hoy'] ?? null) === 2
     && ($sites[$sedeId]['personas'] ?? null) === 0 && ($sites[$sedeId]['asignados'] ?? null) === 5,
     'CF01 CR-001 cuenta Personas y líderes por sede e incluye sedes sin actividad');
