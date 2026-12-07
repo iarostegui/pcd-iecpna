@@ -1,0 +1,5 @@
+# Diseño
+
+La pantalla nacional comparte el control de acceso con I05 y conserva su consulta de altas y correcciones. El endpoint agregado entrega sedes habilitadas, incluidos ceros, sin datos nominales. React filtra por identificador con etiquetas de catálogo y conserva el orden del prototipo V3.
+
+Cada Persona y líder se cuenta una vez por sede. El total superior suma los registros de Persona por sede. Para líderes se exige una captura GC con su Persona activa vinculada dentro de la sede. La serie cuenta el primer registro activo por Persona, tipo y sede. La última captura activa de Persona sí refleja actividad posterior mediante fichas vinculadas. Se excluyen capturas anuladas. Los días calendario se calculan en Lima. Digitadores activos cuentan actividad de registro por sede y el KPI suma dichas actividades por sede. El modo anterior a CR-001 carece de asignaciones fijas. Calidad cuenta grupos de DNI base coincidentes y personas con al menos una captura activa sin ubicación disponible, incluyendo las capturas anteriores a la relación con sesión.

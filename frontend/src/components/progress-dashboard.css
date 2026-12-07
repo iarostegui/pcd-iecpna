@@ -1,0 +1,136 @@
+.progress-dashboard {
+  min-width: 0;
+}
+
+.progress-filters,
+.progress-metrics,
+.progress-charts {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.progress-filters {
+  align-items: end;
+}
+
+.progress-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.progress-charts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+}
+
+.progress-heading {
+  margin-block: 1.5rem 0.75rem;
+}
+
+.progress-date {
+  color: #475569;
+}
+
+.progress-panel,
+.progress-metric {
+  min-width: 0;
+  border: 1px solid #d6e2ec;
+  border-radius: 0.7rem;
+  padding: 0.9rem;
+  background: #fff;
+}
+
+.progress-panel {
+  margin-block: 0.75rem;
+}
+
+.progress-metric {
+  display: grid;
+  gap: 0.45rem;
+  align-content: start;
+  background: #f5f9fc;
+}
+
+.progress-metric > strong {
+  color: #163b5a;
+  font-size: 1.8rem;
+  line-height: 1.1;
+}
+
+.progress-panel h3 {
+  margin-block: 0 0.65rem;
+}
+
+.progress-dashboard summary {
+  cursor: pointer;
+  padding-block: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.progress-table {
+  width: 100%;
+}
+
+.progress-table td,
+.progress-table th {
+  overflow-wrap: anywhere;
+}
+
+.progress-bars {
+  margin-block: 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+.progress-bars > div {
+  display: grid;
+  grid-template-columns: minmax(2rem, 1fr) minmax(4rem, auto);
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.progress-track,
+.progress-track > span {
+  display: block;
+  height: 0.55rem;
+  border-radius: 0.3rem;
+}
+
+.progress-track { background: #e9eff4; }
+.progress-track > span { background: #25638c; }
+.progress-leader .progress-track > span { background: #137965; }
+
+.progress-panel svg {
+  display: block;
+  width: 100%;
+  max-width: 34rem;
+}
+
+.progress-panel svg text {
+  fill: #475569;
+  font-size: 9px;
+}
+
+.progress-panel polyline {
+  fill: none;
+  stroke: #25638c;
+  stroke-width: 2.5;
+}
+
+.progress-panel .progress-line-leader {
+  stroke: #137965;
+  stroke-dasharray: 5 3;
+}
+
+.progress-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.progress-legend span {
+  border-inline-start: 0.3rem solid #25638c;
+  padding-inline-start: 0.4rem;
+}
+
+.progress-legend span + span {
+  border-inline-start: 0.3rem dashed #137965;
+}

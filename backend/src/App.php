@@ -148,6 +148,7 @@ final class App
         $router->add('GET', '/catalogos', [CatalogoController::class, 'catalogos']);
         $router->add('GET', '/ubigeos', [CatalogoController::class, 'ubigeos']);
 
+        $router->add('GET', '/reportes/resumen-avance', [ReporteController::class, 'resumenAvance']);
         $router->add('GET', '/reportes/avance', [ReporteController::class, 'avance']);
 
         return $router;

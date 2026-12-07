@@ -386,6 +386,19 @@ try {
         && array_intersect(['nombres', 'numero_documento', 'geo'], array_keys($reportRow)) === [],
         'reporte por sede y actor, disponible a REPORTES sin datos nominales');
 
+    $summaryPath = '/reportes/resumen-avance';
+    $summary = $reports->send('GET', $summaryPath);
+    $summaryBySite = array_column($summary['body']['filas'] ?? [], null, 'sede_id');
+    $summarySite = $summaryBySite[(int) $sedeB['body']['id']] ?? [];
+    checkI02('CF01-HTTP', $summary['code'] === 200
+        && $lim->send('GET', $summaryPath)['code'] === 403
+        && $anon->send('GET', $summaryPath)['code'] === 401
+        && ($summarySite['personas'] ?? null) === 1
+        && ($summarySite['lideres'] ?? null) === 0
+        && ($summarySite['dias_actividad'] ?? null) === 1
+        && array_intersect(['nombres', 'numero_documento', 'geo_latitud'], array_keys($summarySite)) === [],
+        'CF-01 agrega personas por sede y aplica permiso nacional sin datos nominales');
+
     // Concurrencia real: dos sesiones del mismo usuario, misma clave/payload.
     $limOther = new I02Client($base); $auths[] = $limOther;
     $limOtherLogin = $limOther->login((int) $ids['LIM'], 'LIM-DIG-01', $password);
