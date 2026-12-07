@@ -48,3 +48,7 @@ Cuando una modificación se apruebe, crear una carpeta `YYYY-MM-DD-descripcion/`
 [Propuesta](2026-12-03-i05-avance/proposal.md) · [Diseño](2026-12-03-i05-avance/design.md) · [Escenarios](2026-12-03-i05-avance/spec.md) · [Seguimiento](2026-12-03-i05-avance/tasks.md).
 
 - [Responsive y fechas](2026-12-06-responsive-fechas/proposal.md) — captura, consulta y reportes existentes.
+
+## CF-01 — Resumen de Avance
+
+- [Propuesta](2026-12-07-cf01-resumen-avance/proposal.md) · [Diseño](2026-12-07-cf01-resumen-avance/design.md) · [Escenarios](2026-12-07-cf01-resumen-avance/spec.md) · [Seguimiento](2026-12-07-cf01-resumen-avance/tasks.md)

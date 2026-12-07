@@ -6,6 +6,7 @@ use Pcd\Database\Db;
 use Pcd\Http\HttpException;
 use Pcd\Service\AuthService;
 use Pcd\Service\SedeService;
+use Pcd\Service\ResumenAvanceService;
 
 require dirname(__DIR__, 2) . '/backend/vendor/autoload.php';
 
@@ -114,6 +115,14 @@ $match = $groups->existingGroups($digitador, 'Grupo sintético');
 check(count($match) === 1 && (int) $match[0]['lider_persona_id'] === $personId
     && $match[0]['lider_nombre'] === 'Líder sintético Prueba UAT', 'I03-04 muestra grupo y líder');
 check($groups->create($digitador, $personId, $gc, $key . '-gc') == $saved, 'I03 reintento idempotente');
+
+$summary = (new ResumenAvanceService($pdo))->summary();
+$sites = array_column($summary['filas'], null, 'sede_id');
+check(($sites[$fixed]['personas'] ?? null) === 2 && ($sites[$fixed]['lideres'] ?? null) === 1
+    && ($sites[$fixed]['dias']->{$summary['hoy']} ?? null) === [2, 1]
+    && ($sites[$fixed]['digitadores_hoy'] ?? null) === 2
+    && ($sites[$sedeId]['personas'] ?? null) === 0 && ($sites[$sedeId]['asignados'] ?? null) === 5,
+    'CF01 CR-001 cuenta Personas y líderes por sede e incluye sedes sin actividad');
 
 $operation = new Pcd\Service\FichaService($pdo);
 $fichaGc = $saved['ficha_id'];

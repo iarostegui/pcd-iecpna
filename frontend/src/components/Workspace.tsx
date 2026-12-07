@@ -3,7 +3,7 @@ import PersonaCapture from './PersonaCapture';
 import GroupCapture from './GroupCapture';
 import OperationalConsultation from './OperationalConsultation';
 import PersonaConsultation from './PersonaConsultation';
-import ProgressReport from './ProgressReport';
+import ProgressDashboard from './ProgressDashboard';
 import type { AuthMe, GeoEstado } from '../api/types';
 
 interface Props {
@@ -191,7 +191,7 @@ export default function Workspace({ auth, gpsState, notice, onOpenContext, onLog
         <PersonaCapture auth={auth} />
         <GroupCapture key={auth.sede_id} />
       </>}
-      {auth.perfil !== 'DIGITADOR' && <ProgressReport />}
+      {auth.perfil !== 'DIGITADOR' && <ProgressDashboard />}
       {auth.perfil === 'ADMIN' && <PersonaConsultation />}
     </main>
   );

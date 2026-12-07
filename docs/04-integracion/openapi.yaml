@@ -872,6 +872,50 @@ paths:
         '200': { description: 'Parámetros auditados; desactivable=false nunca se desactiva; informes se recalculan al consultar', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Criticidad' } } } } }
         '422': { description: 'Intento de desactivar relación estructural obligatoria', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: 'Solo ADMIN', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /reportes/resumen-avance:
+    get:
+      tags: [reportes]
+      summary: CF-01 Resumen de Avance para ADMIN y REPORTES
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Agregados por sede habilitada y serie de 14 días, con corte en Lima.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [hoy, filas]
+                properties:
+                  hoy: { type: string, format: date }
+                  filas:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        sede_id: { type: integer }
+                        presbiterio_id: { type: integer }
+                        personas: { type: integer }
+                        lideres: { type: integer }
+                        dias_actividad: { type: integer }
+                        participa_hoy: { type: integer }
+                        digitadores_hoy: { type: integer }
+                        digitadores_semana: { type: integer }
+                        sin_geo: { type: integer }
+                        asignados: { type: integer }
+                        nunca: { type: integer }
+                        dni_duplicados: { type: integer }
+                        sede: { type: string }
+                        presbiterio: { type: string }
+                        presbiterio_codigo: { type: string }
+                        primera_persona: { type: string, format: date, nullable: true }
+                        ultima_persona: { type: string, format: date, nullable: true }
+                        ultimo_lider: { type: string, format: date, nullable: true }
+                        dias:
+                          type: object
+                          description: Fecha local como clave. Cada valor contiene personas y líderes GC en ese orden.
+                          additionalProperties: { type: array, minItems: 2, maxItems: 2, items: { type: integer } }
+        '401': { description: Sesión requerida }
+        '403': { description: Función reservada a ADMIN y REPORTES }
   /reportes/avance:
     get:
       tags: [reportes]
