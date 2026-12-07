@@ -72,6 +72,13 @@ async function main() {
             assert.equal(request.postDataJSON().fecha_inicio, '2026-12-05');
             groupSaves++;
             return json({ ficha_id: 43 });
+          case '/reportes/resumen-avance': return json({ hoy: '2026-12-06', filas: [{
+            sede_id: 1, sede: sede.nombre, presbiterio_id: 1, presbiterio: 'Lima', presbiterio_codigo: 'LIM',
+            personas: 1, lideres: 1, primera_persona: '2026-12-06', ultima_persona: '2026-12-06',
+            ultimo_lider: '2026-12-06', dias_actividad: 1, participa_hoy: 1, digitadores_hoy: 1,
+            digitadores_semana: 1, asignados: 5, nunca: 4, sin_geo: 1, dni_duplicados: 0,
+            dias: { '2026-12-06': [1, 1] },
+          }] });
           case '/reportes/avance': return json({ filas: [{ presbiterio: 'Lima', sede: sede.nombre, sede_id: 1,
             altas_persona: 1, altas_gc: 1, correcciones: 0, ultima_alta: '2026-12-06T08:00:00Z' }] });
           default:
@@ -246,7 +253,11 @@ async function main() {
       for (const role of ['ADMIN', 'REPORTES']) {
         profile = role;
         await page.reload();
-        await page.getByRole('heading', { name: 'Avance por presbiterio y sede' }).waitFor();
+        await page.getByRole('heading', { name: 'Así vamos hoy' }).waitFor();
+        await page.getByRole('table', { name: 'Ranking de inactividad por presbiterio y sede' })
+          .getByText('Registrando', { exact: true }).waitFor();
+        await capture(`${role.toLowerCase()}-resumen`);
+        await page.getByText('Consultar altas y correcciones', { exact: true }).click();
         await page.getByRole('button', { name: 'Consultar avance' }).click();
         await page.getByText('Altas y correcciones por sede', { exact: false }).waitFor();
         if (role === 'REPORTES') assert.equal(await page.getByRole('button', { name: 'Registrar ficha', exact: true }).count(), 0);

@@ -57,11 +57,11 @@ function Table({ title, columns, rows }: { title: string; columns: string[]; row
     <h3>{title}</h3>
     {rows.length === 0 ? <p>Sin sedes para esta vista.</p> :
       <div className="report-scroll">
-        <table className="adaptive-table progress-table" aria-label={title}>
-          <thead><tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
-          <tbody>{rows.map((row, index) =>
-            <tr key={index}>{row.map((value, cell) =>
-              <td key={columns[cell]} data-column={columns[cell]}>{value ?? '—'}</td>)}</tr>)}</tbody>
+        <table className="adaptive-table progress-table" role="table" aria-label={title}>
+          <thead role="rowgroup"><tr role="row">{columns.map((column) => <th key={column} role="columnheader" scope="col">{column}</th>)}</tr></thead>
+          <tbody role="rowgroup">{rows.map((row, index) =>
+            <tr key={index} role="row">{row.map((value, cell) =>
+              <td key={columns[cell]} role="cell" data-column={columns[cell]}>{value ?? '—'}</td>)}</tr>)}</tbody>
         </table>
       </div>}
   </section>;

@@ -71,7 +71,7 @@ final class ResumenAvanceService
             ), cuentas AS (
                 SELECT $assignedSite AS sede_id, COUNT(*) AS asignados,
                        SUM(NOT EXISTS (SELECT 1 FROM capturas c WHERE c.created_by = u.id AND c.sede_id = $assignedSite)) AS nunca
-                  FROM usuario u WHERE u.activo = 1 AND u.perfil = 'DIGITADOR' AND $assignedSite IS NOT NULL
+                  FROM usuario u WHERE u.perfil = 'DIGITADOR' AND $assignedSite IS NOT NULL
                  GROUP BY $assignedSite
             ), bases_dni AS (
                 SELECT p.sede_id, LEFT(i.numero_documento_norm, 8) AS base_dni
